@@ -39,6 +39,16 @@ npm run preview
 
 `VITE_BFF_BASE_URL` (default `/bff`): em GCP use `https://api.vcosta-fiap.online/bff`.
 
+## Docker (estático + nginx)
+
+Imagem multi-stage: build Vite → nginx. No compose e2e, o nginx faz proxy de `/bff/` para o serviço `bff` (mesma origem no browser).
+
+```bash
+docker build -t web:local --build-arg VITE_BFF_BASE_URL=/bff .
+```
+
+Health: `GET /health` → `OK`.
+
 ## Fora de escopo
 
 Código de microsserviços, manifests Kubernetes de API e BDD UI (Playwright).
