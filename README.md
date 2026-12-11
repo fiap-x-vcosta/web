@@ -1,0 +1,40 @@
+# web
+
+Front SPA (React + Vite) do sistema FIAP X. Org [`fiap-x-vcosta`](https://github.com/fiap-x-vcosta).
+
+Canon de produto: [`docs`](https://github.com/fiap-x-vcosta/docs).
+
+## Escopo
+
+- SPA estática: login, upload, lista + progresso, thumbs, download e cancelamento
+- Consome **somente** o `bff` (`/bff`)
+- Build estático; hosting GCP (Cloud Storage + HTTPS LB/CDN) no Terraform deste repo
+- **Sem smoke próprio** — smoke via orquestração [`e2e`](https://github.com/fiap-x-vcosta/e2e)
+
+## Stack
+
+| Peça | Valor |
+|------|--------|
+| Runtime | Vite + React + TypeScript |
+| API | `bff` em PathBase `/bff` |
+| Hosting (GCP) | GCS + HTTPS LB + Cloud CDN; DNS `www` + apex |
+| CI | `npm ci` + `npm run build` |
+
+## Desenvolvimento local
+
+```bash
+cp .env.example .env
+npm ci
+npm run dev
+```
+
+Com o `bff` no compose (`http://localhost:8084`), o proxy do Vite encaminha `/bff` para o BFF.
+
+```bash
+npm run build
+npm run preview
+```
+
+## Fora de escopo
+
+Código de microsserviços, manifests Kubernetes de API e BDD UI (Playwright).

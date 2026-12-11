@@ -1,0 +1,11 @@
+---
+description: Nunca assumir contexto; perguntar antes de decisões ambíguas
+alwaysApply: true
+---
+
+# Contexto e perguntas
+
+- Nunca assumir contratos HTTP do `bff`, DNS `www`/apex, desenho de LB/CDN ou trade-offs de custo quando estiverem ambíguos.
+- Antes de endurecer rotas do front, variáveis `VITE_*`, Terraform de hosting ou publish GCS: explicitar a dúvida e perguntar.
+- Preferir 1–2 perguntas críticas por vez; propor opções concretas quando houver caminhos válidos distintos.
+- Canon de produto: [`fiap-x-vcosta/docs`](https://github.com/fiap-x-vcosta/docs). Decisões deste repo: README + ADRs em `docs/adrs/` quando existirem.
