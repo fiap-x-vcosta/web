@@ -1,0 +1,18 @@
+name: publish-gcs
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    permissions:
+      contents: read
+      id-token: write
+    uses: fiap-x-vcosta/actions/.github/workflows/publish-gcs.yml@main
+    with:
+      bucket_name: fiap-x-web-static
+      vite_bff_base_url: https://api.vcosta-fiap.online/bff
+      url_map_name: fiap-x-web-https

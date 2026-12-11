@@ -61,7 +61,7 @@ Root module em `terraform/` (pin **1.16.1**, state `fiap-x-vcosta-tfstate` / pre
 
 Apply/destroy **manuais** (`workflow_dispatch`): Actions → `tf-apply` / `tf-destroy`. Só com confirmação explícita (LB tem custo fixo enquanto existir).
 
-Publish dos artefatos Vite → GCS fica no pipeline `publish-gcs` (parte seguinte).
+Publish dos artefatos Vite → GCS: Actions → **`publish-gcs`** (`workflow_dispatch`; WIF → build → `gsutil rsync` → invalidação CDN). Exige o TF já aplicado. **Não** usa `build-push` / `deploy` de imagem.
 
 ```bash
 cd terraform
