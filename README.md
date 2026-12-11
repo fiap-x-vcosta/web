@@ -53,7 +53,7 @@ Health: `GET /health` → `OK` (container escuta em `8080`).
 
 Root module em `terraform/` (pin **1.16.1**, state `fiap-x-vcosta-tfstate` / prefix `web`):
 
-- Bucket `fiap-x-web-static` (website `index.html` + SPA `not_found_page`; `force_destroy` para a demo)
+- Bucket `fiap-x-web-static` (+ logs; website `index.html` + SPA `not_found_page`; `force_destroy` para a demo)
 - Backend bucket + Cloud CDN
 - HTTPS LB global + IP + cert managed (`www.vcosta-fiap.online` + apex)
 - URL map: apex → 301 `www`; HTTP → HTTPS
