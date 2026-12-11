@@ -1,16 +1,24 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { BffApiError } from '../api/client'
 import type { ProgressoDto, VideoListItem } from '../api/types'
 import { cancelVideo, getDownload, getProgresso, listVideos } from '../api/videosApi'
 import { useAuth } from '../auth/useAuth'
-import { UploadForm } from '../components/UploadForm'
 import { VideoCard } from '../components/VideoCard'
-import { isActiveStatus } from '../lib/status'
+import { Button } from '../components/ui/Button'
+import { EmptyState } from '../components/ui/EmptyState'
+import { Page, PageHero } from '../components/ui/Page'
+import { Pager } from '../components/ui/Pager'
+import { clearsThumbs, expectsThumbs, isActiveStatus, resolveStatus } from '../lib/status'
+import { clearCachedThumbsForVideo } from '../lib/thumbCache'
 
 const POLL_MS = 2000
-const PAGE_SIZE = 20
+const PAGE_SIZE = 10
 
-function rateLimitHint(err: unknown): string {
+function rateLimitHint(err: unknown): string | null {
+  if (err instanceof BffApiError && err.status === 401) {
+    return null
+  }
   if (err instanceof BffApiError && err.status === 429) {
     return err.message
   }
@@ -20,12 +28,43 @@ function rateLimitHint(err: unknown): string {
   return err instanceof BffApiError ? err.message : 'Falha ao carregar a lista.'
 }
 
+function mergeListItems(
+  current: VideoListItem[],
+  incoming: VideoListItem[],
+): VideoListItem[] {
+  const localById = new Map(current.map((item) => [item.videoId, item]))
+  return incoming.map((fresh) => {
+    const local = localById.get(fresh.videoId)
+    if (!local) {
+      return fresh
+    }
+
+    const status = resolveStatus(local.status, fresh.status)
+    if (clearsThumbs(status) && local.thumbs.length > 0) {
+      clearCachedThumbsForVideo(local.videoId)
+    }
+
+    return {
+      ...fresh,
+      status,
+      progresso:
+        local.progresso && isActiveStatus(status)
+          ? { ...local.progresso, status }
+          : fresh.progresso,
+      thumbs: clearsThumbs(status) ? [] : fresh.thumbs.length > 0 ? fresh.thumbs : local.thumbs,
+    }
+  })
+}
+
 export function VideosPage() {
   const { token } = useAuth()
+  const navigate = useNavigate()
   const [items, setItems] = useState<VideoListItem[]>([])
+  const [pageIndex, setPageIndex] = useState(0)
+  const [pageCursors, setPageCursors] = useState<(string | null)[]>([null])
   const [nextCursor, setNextCursor] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
-  const [loadingMore, setLoadingMore] = useState(false)
+  const [pageBusy, setPageBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [busyId, setBusyId] = useState<string | null>(null)
 
@@ -33,40 +72,68 @@ export function VideosPage() {
     () => items.filter((item) => isActiveStatus(item.status)).map((item) => item.videoId),
     [items],
   )
+  const itemsRef = useRef(items)
+  const pageIndexRef = useRef(pageIndex)
+  const pageCursorsRef = useRef(pageCursors)
 
-  const refresh = useCallback(async () => {
-    if (!token) {
-      return
-    }
-    setError(null)
-    const page = await listVideos(token, PAGE_SIZE)
-    setItems(page.items)
-    setNextCursor(page.nextCursor)
-  }, [token])
+  useEffect(() => {
+    itemsRef.current = items
+  }, [items])
+
+  useEffect(() => {
+    pageIndexRef.current = pageIndex
+  }, [pageIndex])
+
+  useEffect(() => {
+    pageCursorsRef.current = pageCursors
+  }, [pageCursors])
+
+  const loadPage = useCallback(
+    async (index: number, cursor: string | null, mode: 'replace' | 'initial' = 'replace') => {
+      if (!token) {
+        return
+      }
+      setError(null)
+      if (mode === 'initial') {
+        setLoading(true)
+      } else {
+        setPageBusy(true)
+      }
+      try {
+        const page = await listVideos(token, PAGE_SIZE, cursor)
+        setItems(page.items)
+        setNextCursor(page.nextCursor)
+        setPageIndex(index)
+        setPageCursors((current) => {
+          const next = current.slice(0, index)
+          next[index] = cursor
+          return next
+        })
+      } catch (err) {
+        const message = rateLimitHint(err)
+        if (message) {
+          setError(message)
+        }
+      } finally {
+        setLoading(false)
+        setPageBusy(false)
+      }
+    },
+    [token],
+  )
 
   useEffect(() => {
     let cancelled = false
     void (async () => {
-      if (!token) {
+      if (!token || cancelled) {
         return
       }
-      setLoading(true)
-      try {
-        await refresh()
-      } catch (err) {
-        if (!cancelled) {
-          setError(rateLimitHint(err))
-        }
-      } finally {
-        if (!cancelled) {
-          setLoading(false)
-        }
-      }
+      await loadPage(0, null, 'initial')
     })()
     return () => {
       cancelled = true
     }
-  }, [token, refresh])
+  }, [token, loadPage])
 
   useEffect(() => {
     if (!token || activeIds.length === 0) {
@@ -86,40 +153,66 @@ export function VideosPage() {
           }),
         )
 
+        const currentItems = itemsRef.current
+        const shouldReloadThumbs = currentItems.some((item) => {
+          const update = updates.find((entry) => entry?.videoId === item.videoId)
+          if (!update) {
+            return false
+          }
+          const nextStatus = resolveStatus(item.status, update.progresso.status)
+          return item.thumbs.length === 0 && expectsThumbs(nextStatus)
+        })
+
         setItems((current) =>
           current.map((item) => {
             const update = updates.find((entry) => entry?.videoId === item.videoId)
             if (!update) {
               return item
             }
+            const nextStatus = resolveStatus(item.status, update.progresso.status)
+            if (clearsThumbs(nextStatus) && item.thumbs.length > 0) {
+              clearCachedThumbsForVideo(item.videoId)
+            }
             return {
               ...item,
-              status: update.progresso.status,
-              progresso: update.progresso,
+              status: nextStatus,
+              progresso: { ...update.progresso, status: nextStatus },
+              thumbs: clearsThumbs(nextStatus) ? [] : item.thumbs,
             }
           }),
         )
+
+        if (!shouldReloadThumbs) {
+          return
+        }
+
+        try {
+          const cursor = pageCursorsRef.current[pageIndexRef.current] ?? null
+          const page = await listVideos(token, PAGE_SIZE, cursor)
+          setItems((current) => mergeListItems(current, page.items))
+          setNextCursor(page.nextCursor)
+        } catch {
+          // keep progress updates even if thumbs reload fails
+        }
       })()
     }, POLL_MS)
 
     return () => window.clearInterval(handle)
   }, [token, activeIds])
 
-  async function loadMore() {
-    if (!token || !nextCursor) {
+  async function goPrev() {
+    if (pageIndex <= 0 || pageBusy) {
       return
     }
-    setLoadingMore(true)
-    setError(null)
-    try {
-      const page = await listVideos(token, PAGE_SIZE, nextCursor)
-      setItems((current) => [...current, ...page.items])
-      setNextCursor(page.nextCursor)
-    } catch (err) {
-      setError(rateLimitHint(err))
-    } finally {
-      setLoadingMore(false)
+    const cursor = pageCursors[pageIndex - 1] ?? null
+    await loadPage(pageIndex - 1, cursor)
+  }
+
+  async function goNext() {
+    if (!nextCursor || pageBusy) {
+      return
     }
+    await loadPage(pageIndex + 1, nextCursor)
   }
 
   async function onCancel(videoId: string) {
@@ -130,9 +223,30 @@ export function VideosPage() {
     setError(null)
     try {
       await cancelVideo(token, videoId)
-      await refresh()
+      setItems((current) =>
+        current.map((item) =>
+          item.videoId === videoId
+            ? {
+                ...item,
+                status: 'CancelamentoSolicitado',
+                progresso: item.progresso
+                  ? { ...item.progresso, status: 'CancelamentoSolicitado' }
+                  : {
+                      videoId,
+                      status: 'CancelamentoSolicitado',
+                      ultimoFrameProcessado: 0,
+                      totalFrames: 0,
+                      progressoPercentual: 0,
+                    },
+              }
+            : item,
+        ),
+      )
     } catch (err) {
-      setError(rateLimitHint(err))
+      const message = rateLimitHint(err)
+      if (message) {
+        setError(message)
+      }
     } finally {
       setBusyId(null)
     }
@@ -148,7 +262,10 @@ export function VideosPage() {
       const result = await getDownload(token, videoId)
       window.open(result.signedUrl, '_blank', 'noopener,noreferrer')
     } catch (err) {
-      setError(rateLimitHint(err))
+      const message = rateLimitHint(err)
+      if (message) {
+        setError(message)
+      }
     } finally {
       setBusyId(null)
     }
@@ -158,37 +275,35 @@ export function VideosPage() {
     return null
   }
 
-  return (
-    <main className="page">
-      <section className="hero-strip">
-        <h1>MEUS VÍDEOS</h1>
-        <p>Upload, progresso, thumbs, download e cancelamento — via BFF.</p>
-      </section>
+  const showPager = !loading && (pageIndex > 0 || nextCursor !== null || items.length > 0)
 
-      <UploadForm
-        token={token}
-        onUploaded={async () => {
-          setLoading(true)
-          try {
-            await refresh()
-          } finally {
-            setLoading(false)
-          }
-        }}
+  return (
+    <Page>
+      <PageHero
+        title="Meus vídeos"
+        description="Acompanhe status, thumbs, download e cancelamento."
       />
+
+      <div className="list-head" style={{ marginBottom: '1rem' }}>
+        <Button variant="accent" onClick={() => void navigate('/upload')}>
+          Novo upload
+        </Button>
+      </div>
 
       {error ? <p className="form-error page-error">{error}</p> : null}
 
       <section className="list-section">
-        <div className="panel-head list-head">
-          <h2>LISTAGEM</h2>
-          <button type="button" className="btn btn-ghost" onClick={() => void refresh()} disabled={loading}>
-            ATUALIZAR
-          </button>
-        </div>
-
         {loading ? <p className="muted">Carregando…</p> : null}
-        {!loading && items.length === 0 ? <p className="muted">Nenhum vídeo ainda.</p> : null}
+        {!loading && items.length === 0 && pageIndex === 0 ? (
+          <EmptyState
+            message="Nenhum vídeo ainda."
+            action={
+              <Button variant="primary" onClick={() => void navigate('/upload')}>
+                Enviar o primeiro
+              </Button>
+            }
+          />
+        ) : null}
 
         <div className="video-list">
           {items.map((item) => (
@@ -203,12 +318,17 @@ export function VideosPage() {
           ))}
         </div>
 
-        {nextCursor ? (
-          <button type="button" className="btn btn-ghost" disabled={loadingMore} onClick={() => void loadMore()}>
-            {loadingMore ? 'CARREGANDO…' : 'CARREGAR MAIS'}
-          </button>
+        {showPager && items.length > 0 ? (
+          <Pager
+            page={pageIndex + 1}
+            busy={pageBusy}
+            hasPrev={pageIndex > 0}
+            hasNext={Boolean(nextCursor)}
+            onPrev={() => void goPrev()}
+            onNext={() => void goNext()}
+          />
         ) : null}
       </section>
-    </main>
+    </Page>
   )
 }

@@ -6,9 +6,10 @@ type Props = {
   token: string
   videoId: string
   index: number
+  variant?: 'cover' | 'carousel'
 }
 
-export function ThumbImage({ token, videoId, index }: Props) {
+export function ThumbImage({ token, videoId, index, variant = 'cover' }: Props) {
   const key = thumbCacheKey(videoId, index)
   const [url, setUrl] = useState<string | null>(() => getCachedThumbUrl(key) ?? null)
   const [failed, setFailed] = useState(false)
@@ -44,13 +45,28 @@ export function ThumbImage({ token, videoId, index }: Props) {
     }
   }, [token, videoId, index, key])
 
+  const sizeClass = variant === 'carousel' ? ' thumb-carousel' : ' thumb-cover'
+  const wrapClass = variant === 'carousel' ? 'thumb-carousel-wrap' : 'thumb-cover-wrap'
+
   if (failed) {
-    return <div className="thumb thumb-empty">SEM THUMB</div>
+    return (
+      <span className={wrapClass}>
+        <div className={`thumb thumb-empty${sizeClass}`}>—</div>
+      </span>
+    )
   }
 
   if (!url) {
-    return <div className="thumb thumb-empty">…</div>
+    return (
+      <span className={wrapClass}>
+        <div className={`thumb thumb-empty${sizeClass}`}>…</div>
+      </span>
+    )
   }
 
-  return <img className="thumb" src={url} alt={`Thumb ${index + 1}`} />
+  return (
+    <span className={wrapClass}>
+      <img className={`thumb${sizeClass}`} src={url} alt={`Thumb ${index + 1}`} />
+    </span>
+  )
 }

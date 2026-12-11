@@ -1,8 +1,17 @@
+import { useState } from 'react'
 import type { VideoListItem } from '../api/types'
-import { canCancel, canDownload, isActiveStatus } from '../lib/status'
+import {
+  canCancel,
+  canDownload,
+  isActiveStatus,
+  isIndeterminateProgress,
+} from '../lib/status'
 import { ProgressBar } from './ProgressBar'
 import { StatusBadge } from './StatusBadge'
 import { ThumbImage } from './ThumbImage'
+import { ThumbsLightbox } from './ThumbsLightbox'
+import { Button } from './ui/Button'
+import { ConfirmDialog } from './ui/ConfirmDialog'
 
 type Props = {
   token: string
@@ -14,57 +23,100 @@ type Props = {
 
 export function VideoCard({ token, item, busyId, onCancel, onDownload }: Props) {
   const pct = item.progresso?.progressoPercentual
-  const showProgress = isActiveStatus(item.status) || item.status === 'Sucesso'
+  const done = item.status === 'Sucesso'
+  const active = isActiveStatus(item.status)
+  const [previewOpen, setPreviewOpen] = useState(false)
+  const [previewIndex, setPreviewIndex] = useState(0)
+  const [confirmCancelOpen, setConfirmCancelOpen] = useState(false)
   const thumbs = item.thumbs.slice(0, 5)
   const busy = busyId === item.videoId
+  const hasCover = thumbs.length > 0
+  const showProgress = active || done
+  const indeterminate =
+    active && (isIndeterminateProgress(item.status) || pct == null || pct < 1)
+  const title = item.nomeOriginal ?? item.videoId
 
   return (
     <article className="video-card">
-      <div className="video-card-head">
-        <div>
-          <h3>{item.nomeOriginal ?? item.videoId}</h3>
+      <div className="video-card-summary">
+        {hasCover ? (
+          <ThumbImage token={token} videoId={item.videoId} index={0} variant="cover" />
+        ) : (
+          <span className="thumb-cover-wrap">
+            <div className="thumb thumb-cover thumb-empty">—</div>
+          </span>
+        )}
+
+        <div className="video-card-meta">
+          <div className="video-card-title-row">
+            <h3>{title}</h3>
+            <StatusBadge status={item.status} />
+          </div>
           <p className="muted">
             {new Date(item.criadoEm).toLocaleString('pt-BR')}
             {item.sizeBytes ? ` · ${(item.sizeBytes / (1024 * 1024)).toFixed(1)} MB` : ''}
           </p>
+          {showProgress ? (
+            <div className="video-card-inline-progress">
+              <ProgressBar
+                value={done ? 100 : (pct ?? null)}
+                complete={done}
+                indeterminate={indeterminate}
+              />
+            </div>
+          ) : null}
+          {item.motivo ? <p className="motivo">{item.motivo}</p> : null}
         </div>
-        <StatusBadge status={item.status} />
+
+        <div className="video-card-side">
+          <div className="video-actions">
+            {hasCover ? (
+              <Button
+                variant="soft"
+                onClick={() => {
+                  setPreviewIndex(0)
+                  setPreviewOpen(true)
+                }}
+              >
+                Ver thumbs
+              </Button>
+            ) : null}
+            {canDownload(item.status) ? (
+              <Button variant="primary" disabled={busy} onClick={() => onDownload(item.videoId)}>
+                Download ZIP
+              </Button>
+            ) : null}
+            {canCancel(item.status) ? (
+              <Button variant="danger" disabled={busy} onClick={() => setConfirmCancelOpen(true)}>
+                Cancelar
+              </Button>
+            ) : null}
+          </div>
+        </div>
       </div>
 
-      {thumbs.length > 0 ? (
-        <div className="thumbs-row">
-          {thumbs.map((_, index) => (
-            <ThumbImage key={`${item.videoId}-${index}`} token={token} videoId={item.videoId} index={index} />
-          ))}
-        </div>
-      ) : null}
+      <ThumbsLightbox
+        open={previewOpen}
+        token={token}
+        videoId={item.videoId}
+        title={title}
+        thumbCount={thumbs.length}
+        index={previewIndex}
+        onIndexChange={setPreviewIndex}
+        onClose={() => setPreviewOpen(false)}
+      />
 
-      {showProgress ? <ProgressBar value={pct ?? null} /> : null}
-
-      {item.motivo ? <p className="motivo">{item.motivo}</p> : null}
-
-      <div className="video-actions">
-        {canDownload(item.status) ? (
-          <button
-            type="button"
-            className="btn btn-primary"
-            disabled={busy}
-            onClick={() => onDownload(item.videoId)}
-          >
-            DOWNLOAD ZIP
-          </button>
-        ) : null}
-        {canCancel(item.status) ? (
-          <button
-            type="button"
-            className="btn btn-ghost"
-            disabled={busy}
-            onClick={() => onCancel(item.videoId)}
-          >
-            CANCELAR
-          </button>
-        ) : null}
-      </div>
+      <ConfirmDialog
+        open={confirmCancelOpen}
+        title="Cancelar processamento?"
+        description={`O vídeo ${title} será cancelado.`}
+        busy={busy}
+        onCancel={() => setConfirmCancelOpen(false)}
+        onConfirm={() => {
+          setConfirmCancelOpen(false)
+          onCancel(item.videoId)
+        }}
+      />
     </article>
   )
 }

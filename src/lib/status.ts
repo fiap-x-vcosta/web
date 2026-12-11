@@ -18,6 +18,49 @@ export function isActiveStatus(status: string): boolean {
   return (ACTIVE_STATUSES as readonly string[]).includes(status)
 }
 
+export function isIndeterminateProgress(status: string): boolean {
+  return (
+    status === 'EmTriagem' ||
+    status === 'Enfileirado' ||
+    status === 'CancelamentoSolicitado'
+  )
+}
+
+export function clearsThumbs(status: string): boolean {
+  return (
+    status === 'Cancelado' ||
+    status === 'Falha' ||
+    status === 'FalhaAoPersistir' ||
+    status === 'RejeitadoNaTriagem'
+  )
+}
+
+export function expectsThumbs(status: string): boolean {
+  return (
+    status === 'Enfileirado' ||
+    status === 'Processando' ||
+    status === 'CancelamentoSolicitado' ||
+    status === 'Sucesso'
+  )
+}
+
+/** Evita regressão visual por race entre poll, lista e cancel otimista. */
+export function resolveStatus(current: string, incoming: string): string {
+  if (current === incoming) {
+    return incoming
+  }
+  if (current === 'Cancelado') {
+    return 'Cancelado'
+  }
+  if (current === 'CancelamentoSolicitado') {
+    return incoming === 'Cancelado' ? 'Cancelado' : 'CancelamentoSolicitado'
+  }
+  if (incoming === 'Cancelado' || incoming === 'CancelamentoSolicitado') {
+    return incoming
+  }
+  return incoming
+}
+
 export function canCancel(status: string): boolean {
   return status === 'Enfileirado' || status === 'Processando'
 }
