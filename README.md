@@ -41,13 +41,13 @@ npm run preview
 
 ## Docker (estático + nginx)
 
-Imagem multi-stage: build Vite → nginx. No compose e2e, o nginx faz proxy de `/bff/` para o serviço `bff` (mesma origem no browser).
+Imagem multi-stage: build Vite → `nginxinc/nginx-unprivileged` (porta 8080). No compose e2e, o nginx faz proxy de `/bff/` para o serviço `bff` (mesma origem no browser).
 
 ```bash
 docker build -t web:local --build-arg VITE_BFF_BASE_URL=/bff .
 ```
 
-Health: `GET /health` → `OK`.
+Health: `GET /health` → `OK` (container escuta em `8080`).
 
 ## Fora de escopo
 
