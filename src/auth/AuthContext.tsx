@@ -1,5 +1,6 @@
-import { useCallback, useMemo, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import * as authApi from '../api/authApi'
+import { UNAUTHORIZED_EVENT } from '../api/client'
 import { AuthContext } from './auth-context'
 import { clearToken, readToken, writeToken } from './tokenStorage'
 
@@ -30,6 +31,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const logout = useCallback(() => {
     clearToken()
     setToken(null)
+  }, [])
+
+  useEffect(() => {
+    const onUnauthorized = () => {
+      sessionStorage.setItem('fiap-x.auth.session-expired', '1')
+      clearToken()
+      setToken(null)
+    }
+    window.addEventListener(UNAUTHORIZED_EVENT, onUnauthorized)
+    return () => window.removeEventListener(UNAUTHORIZED_EVENT, onUnauthorized)
   }, [])
 
   const value = useMemo(

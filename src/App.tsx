@@ -4,6 +4,7 @@ import { RequireAuth } from './auth/RequireAuth'
 import { Layout } from './components/Layout'
 import { LoginPage } from './pages/LoginPage'
 import { RegisterPage } from './pages/RegisterPage'
+import { UploadPage } from './pages/UploadPage'
 import { VideosPage } from './pages/VideosPage'
 
 export default function App() {
@@ -15,14 +16,23 @@ export default function App() {
             <Route path="/login" element={<LoginPage />} />
             <Route path="/registro" element={<RegisterPage />} />
             <Route
-              path="/"
+              path="/videos"
               element={
                 <RequireAuth>
                   <VideosPage />
                 </RequireAuth>
               }
             />
-            <Route path="*" element={<Navigate to="/" replace />} />
+            <Route
+              path="/upload"
+              element={
+                <RequireAuth>
+                  <UploadPage />
+                </RequireAuth>
+              }
+            />
+            <Route path="/" element={<Navigate to="/videos" replace />} />
+            <Route path="*" element={<Navigate to="/videos" replace />} />
           </Route>
         </Routes>
       </BrowserRouter>

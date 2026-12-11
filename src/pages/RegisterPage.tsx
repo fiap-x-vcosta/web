@@ -2,6 +2,10 @@ import { useState, type FormEvent } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { BffApiError } from '../api/client'
 import { useAuth } from '../auth/useAuth'
+import { Button } from '../components/ui/Button'
+import { Field } from '../components/ui/Field'
+import { Page } from '../components/ui/Page'
+import { Panel, PanelHead } from '../components/ui/Panel'
 
 export function RegisterPage() {
   const { register, isAuthenticated } = useAuth()
@@ -12,7 +16,7 @@ export function RegisterPage() {
   const [busy, setBusy] = useState(false)
 
   if (isAuthenticated) {
-    return <Navigate to="/" replace />
+    return <Navigate to="/videos" replace />
   }
 
   async function onSubmit(event: FormEvent) {
@@ -21,7 +25,7 @@ export function RegisterPage() {
     setError(null)
     try {
       await register(email.trim(), senha)
-      navigate('/', { replace: true })
+      navigate('/videos', { replace: true })
     } catch (err) {
       setError(err instanceof BffApiError ? err.message : 'Não foi possível registrar.')
     } finally {
@@ -30,41 +34,38 @@ export function RegisterPage() {
   }
 
   return (
-    <main className="auth-page">
-      <form className="panel auth-panel" onSubmit={onSubmit}>
-        <div className="panel-head">
-          <h1>REGISTRO</h1>
-          <p>Crie sua conta para enviar e acompanhar vídeos.</p>
-        </div>
-        <label className="field">
-          <span>E-MAIL</span>
-          <input
-            type="email"
-            autoComplete="username"
-            required
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-          />
-        </label>
-        <label className="field">
-          <span>SENHA</span>
-          <input
-            type="password"
-            autoComplete="new-password"
-            required
-            minLength={8}
-            value={senha}
-            onChange={(e) => setSenha(e.target.value)}
-          />
-        </label>
+    <Page variant="auth">
+      <Panel as="form" className="auth-panel" onSubmit={onSubmit}>
+        <PanelHead
+          as="h1"
+          title="Registro"
+          description="Crie sua conta para enviar e acompanhar vídeos."
+        />
+        <Field
+          label="E-mail"
+          type="email"
+          autoComplete="username"
+          required
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+        />
+        <Field
+          label="Senha"
+          type="password"
+          autoComplete="new-password"
+          required
+          minLength={8}
+          value={senha}
+          onChange={(e) => setSenha(e.target.value)}
+        />
         {error ? <p className="form-error">{error}</p> : null}
-        <button type="submit" className="btn btn-primary" disabled={busy}>
-          {busy ? 'CRIANDO…' : 'CRIAR CONTA'}
-        </button>
+        <Button type="submit" variant="primary" disabled={busy}>
+          {busy ? 'Criando…' : 'Criar conta'}
+        </Button>
         <p className="auth-switch">
           Já tem conta? <Link to="/login">Entrar</Link>
         </p>
-      </form>
-    </main>
+      </Panel>
+    </Page>
   )
 }

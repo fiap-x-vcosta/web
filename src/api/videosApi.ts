@@ -1,4 +1,4 @@
-import { bffFetch } from './client'
+import { bffFetch, bffUpload, type UploadProgressCallback } from './client'
 import type {
   DownloadResponse,
   ProgressoDto,
@@ -19,13 +19,17 @@ export async function listVideos(
   return bffFetch<VideoListResponse>(`/videos?${query}`, { token })
 }
 
-export async function uploadVideo(token: string, file: File): Promise<UploadResponse> {
+export async function uploadVideo(
+  token: string,
+  file: File,
+  onProgress?: UploadProgressCallback,
+): Promise<UploadResponse> {
   const body = new FormData()
   body.append('arquivo', file)
-  return bffFetch<UploadResponse>('/videos', {
-    method: 'POST',
+  return bffUpload<UploadResponse>('/videos', {
     token,
     body,
+    onProgress,
   })
 }
 

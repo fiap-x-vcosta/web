@@ -1,4 +1,4 @@
-import { Link, Outlet } from 'react-router-dom'
+import { NavLink, Outlet } from 'react-router-dom'
 import { useAuth } from '../auth/useAuth'
 
 export function Layout() {
@@ -7,13 +7,27 @@ export function Layout() {
   return (
     <div className="shell">
       <header className="topbar">
-        <Link to={isAuthenticated ? '/' : '/login'} className="brand">
-          FIAP X
-        </Link>
+        <NavLink to={isAuthenticated ? '/videos' : '/login'} className="brand" end>
+          FIAP <span>X</span>
+        </NavLink>
         {isAuthenticated ? (
-          <button type="button" className="btn btn-ghost" onClick={logout}>
-            SAIR
-          </button>
+          <nav className="nav" aria-label="Principal">
+            <NavLink
+              to="/videos"
+              className={({ isActive }) => `nav-item${isActive ? ' active' : ''}`}
+            >
+              Lista
+            </NavLink>
+            <NavLink
+              to="/upload"
+              className={({ isActive }) => `nav-item${isActive ? ' active' : ''}`}
+            >
+              Upload
+            </NavLink>
+            <button type="button" className="nav-item" onClick={logout}>
+              Sair
+            </button>
+          </nav>
         ) : null}
       </header>
       <Outlet />
