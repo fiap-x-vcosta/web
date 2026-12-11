@@ -1,0 +1,14 @@
+---
+description: Layout do repositório web (SPA + hosting)
+alwaysApply: true
+---
+
+# Layout (`web`)
+
+- App: Vite + React + TypeScript em `src/`.
+- Assets públicos em `public/`; saída de build em `dist/` (não versionar).
+- Hosting: root module Terraform em `terraform/` quando existir (bucket, LB, CDN, DNS `www`/apex).
+- **Sem** código de microsserviço .NET neste repositório.
+- **Sem** manifests `k8s/` de API — o front não roda no GKE.
+- Dependências npm: preferir versão exata (sem `^` / `~`) quando adicionar pacotes de produto.
+- Sem comentários narrativos desnecessários em TS/TSX.
