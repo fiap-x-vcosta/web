@@ -28,12 +28,16 @@ npm ci
 npm run dev
 ```
 
-Com o `bff` no compose (`http://localhost:8084`), o proxy do Vite encaminha `/bff` para o BFF.
+Com o `bff` no compose (`http://localhost:8084`) e CORS de Development, o proxy do Vite encaminha `/bff` para o BFF. Telas: login/registro, upload, lista com polling de progresso (2s), thumbs, download e cancelamento.
 
 ```bash
+npm test
+npm run lint
 npm run build
 npm run preview
 ```
+
+`VITE_BFF_BASE_URL` (default `/bff`): em GCP use `https://api.vcosta-fiap.online/bff`.
 
 ## Fora de escopo
 

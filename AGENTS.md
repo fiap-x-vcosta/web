@@ -15,7 +15,12 @@ Front SPA React do sistema FIAP X. Org [`fiap-x-vcosta`](https://github.com/fiap
 
 | Peça | Papel |
 |------|--------|
-| `src/` | SPA React + TypeScript |
+| `src/api` | Cliente HTTP do `bff` |
+| `src/auth` | JWT em `localStorage` + guard de rotas |
+| `src/pages` | Login, registro, lista/upload |
+| `src/components` | Layout, cards, thumbs, progresso |
+| `src/lib` | Status, base URL |
+| `src/styles` | Tokens FIAP (dark + magenta) |
 | `public/` | Assets estáticos do build |
 | `terraform/` | Bucket + HTTPS LB/CDN + DNS `www`/apex (quando existir) |
 | `.github/workflows/` | CI (`build`); publish/TF manuais quando existirem |
@@ -33,7 +38,9 @@ Front SPA React do sistema FIAP X. Org [`fiap-x-vcosta`](https://github.com/fiap
 ```bash
 npm ci
 npm run dev
+npm test
+npm run lint
 npm run build
 npm run preview
-npm run lint
 ```
+
