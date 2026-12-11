@@ -15,7 +15,7 @@ Canon de produto: [`docs`](https://github.com/fiap-x-vcosta/docs).
 
 | Peça | Valor |
 |------|--------|
-| Runtime | Vite + React + TypeScript |
+| Runtime | Vite + React + TypeScript (Node **26.15.0** LTS — ver `.nvmrc`) |
 | API | `bff` em PathBase `/bff` |
 | Hosting (GCP) | GCS + HTTPS LB + Cloud CDN; DNS `www` + apex |
 | CI | `npm ci` + `npm run build` |
