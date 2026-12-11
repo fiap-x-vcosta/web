@@ -15,7 +15,7 @@ type Props = {
 export function VideoCard({ token, item, busyId, onCancel, onDownload }: Props) {
   const pct = item.progresso?.progressoPercentual
   const showProgress = isActiveStatus(item.status) || item.status === 'Sucesso'
-  const thumbs = item.thumbs.slice(0, 5)
+  const thumbs = item.thumbs.slice(0, 1)
   const busy = busyId === item.videoId
 
   return (

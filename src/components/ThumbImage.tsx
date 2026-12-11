@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { fetchThumbBlob } from '../api/videosApi'
+import { getCachedThumbUrl, setCachedThumbUrl, thumbCacheKey } from '../lib/thumbCache'
 
 type Props = {
   token: string
@@ -8,11 +9,18 @@ type Props = {
 }
 
 export function ThumbImage({ token, videoId, index }: Props) {
-  const [url, setUrl] = useState<string | null>(null)
+  const key = thumbCacheKey(videoId, index)
+  const [url, setUrl] = useState<string | null>(() => getCachedThumbUrl(key) ?? null)
   const [failed, setFailed] = useState(false)
 
   useEffect(() => {
-    let objectUrl: string | null = null
+    const cached = getCachedThumbUrl(key)
+    if (cached) {
+      setUrl(cached)
+      setFailed(false)
+      return
+    }
+
     let cancelled = false
 
     void (async () => {
@@ -21,7 +29,8 @@ export function ThumbImage({ token, videoId, index }: Props) {
         if (cancelled) {
           return
         }
-        objectUrl = URL.createObjectURL(blob)
+        const objectUrl = URL.createObjectURL(blob)
+        setCachedThumbUrl(key, objectUrl)
         setUrl(objectUrl)
       } catch {
         if (!cancelled) {
@@ -32,11 +41,8 @@ export function ThumbImage({ token, videoId, index }: Props) {
 
     return () => {
       cancelled = true
-      if (objectUrl) {
-        URL.revokeObjectURL(objectUrl)
-      }
     }
-  }, [token, videoId, index])
+  }, [token, videoId, index, key])
 
   if (failed) {
     return <div className="thumb thumb-empty">SEM THUMB</div>
