@@ -21,6 +21,14 @@ type Props = {
   onDownload: (videoId: string) => void
 }
 
+function formatMeta(item: VideoListItem): string {
+  const when = new Date(item.criadoEm).toLocaleString('pt-BR')
+  if (!item.sizeBytes) {
+    return when
+  }
+  return `${when} · ${(item.sizeBytes / (1024 * 1024)).toFixed(1)} MB`
+}
+
 export function VideoCard({ token, item, busyId, onCancel, onDownload }: Props) {
   const pct = item.progresso?.progressoPercentual
   const done = item.status === 'Sucesso'
@@ -35,6 +43,8 @@ export function VideoCard({ token, item, busyId, onCancel, onDownload }: Props) 
   const indeterminate =
     active && (isIndeterminateProgress(item.status) || pct == null || pct < 1)
   const title = item.nomeOriginal ?? item.videoId
+  const hasActions =
+    hasCover || canDownload(item.status) || canCancel(item.status)
 
   return (
     <article className="video-card">
@@ -47,15 +57,16 @@ export function VideoCard({ token, item, busyId, onCancel, onDownload }: Props) 
           </span>
         )}
 
-        <div className="video-card-meta">
+        <div className="video-card-body">
           <div className="video-card-title-row">
-            <h3>{title}</h3>
             <StatusBadge status={item.status} />
+            <h3 title={title}>{title}</h3>
+            <span className="video-card-sep" aria-hidden="true">
+              ·
+            </span>
+            <span className="muted video-card-when">{formatMeta(item)}</span>
           </div>
-          <p className="muted">
-            {new Date(item.criadoEm).toLocaleString('pt-BR')}
-            {item.sizeBytes ? ` · ${(item.sizeBytes / (1024 * 1024)).toFixed(1)} MB` : ''}
-          </p>
+          {item.motivo ? <p className="motivo">{item.motivo}</p> : null}
           {showProgress ? (
             <div className="video-card-inline-progress">
               <ProgressBar
@@ -65,34 +76,35 @@ export function VideoCard({ token, item, busyId, onCancel, onDownload }: Props) 
               />
             </div>
           ) : null}
-          {item.motivo ? <p className="motivo">{item.motivo}</p> : null}
         </div>
 
-        <div className="video-card-side">
-          <div className="video-actions">
-            {hasCover ? (
-              <Button
-                variant="soft"
-                onClick={() => {
-                  setPreviewIndex(0)
-                  setPreviewOpen(true)
-                }}
-              >
-                Ver thumbs
-              </Button>
-            ) : null}
-            {canDownload(item.status) ? (
-              <Button variant="primary" disabled={busy} onClick={() => onDownload(item.videoId)}>
-                Download ZIP
-              </Button>
-            ) : null}
-            {canCancel(item.status) ? (
-              <Button variant="danger" disabled={busy} onClick={() => setConfirmCancelOpen(true)}>
-                Cancelar
-              </Button>
-            ) : null}
+        {hasActions ? (
+          <div className="video-card-side">
+            <div className="video-actions">
+              {hasCover ? (
+                <Button
+                  variant="soft"
+                  onClick={() => {
+                    setPreviewIndex(0)
+                    setPreviewOpen(true)
+                  }}
+                >
+                  Ver thumbs
+                </Button>
+              ) : null}
+              {canDownload(item.status) ? (
+                <Button variant="primary" disabled={busy} onClick={() => onDownload(item.videoId)}>
+                  Download ZIP
+                </Button>
+              ) : null}
+              {canCancel(item.status) ? (
+                <Button variant="danger" disabled={busy} onClick={() => setConfirmCancelOpen(true)}>
+                  Cancelar
+                </Button>
+              ) : null}
+            </div>
           </div>
-        </div>
+        ) : null}
       </div>
 
       <ThumbsLightbox
