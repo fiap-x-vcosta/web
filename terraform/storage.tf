@@ -40,14 +40,8 @@ resource "google_storage_bucket" "static" {
   }
 }
 
-resource "google_storage_bucket_iam_member" "lb_object_viewer" {
+resource "google_storage_bucket_iam_member" "https_lb_object_viewer" {
   bucket = google_storage_bucket.static.name
   role   = "roles/storage.objectViewer"
-  member = "serviceAccount:service-${data.google_project.current.number}@compute-system.iam.gserviceaccount.com"
-}
-
-resource "google_storage_bucket_iam_member" "cdn_fill_object_viewer" {
-  bucket = google_storage_bucket.static.name
-  role   = "roles/storage.objectViewer"
-  member = "serviceAccount:service-${data.google_project.current.number}@cloud-cdn-fill.iam.gserviceaccount.com"
+  member = "serviceAccount:service-${data.google_project.current.number}@https-lb.iam.gserviceaccount.com"
 }
