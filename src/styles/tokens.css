@@ -1,0 +1,17 @@
+:root {
+  --fiap-black: #000000;
+  --fiap-surface: #121212;
+  --fiap-surface-2: #1a1a1a;
+  --fiap-magenta: #ed145b;
+  --fiap-magenta-hover: #ff2e73;
+  --fiap-text: #ffffff;
+  --fiap-muted: #a0a0a0;
+  --fiap-muted-2: #cccccc;
+  --fiap-line: #2a2a2a;
+  --fiap-danger: #ff4d6d;
+  --fiap-ok: #3ddc97;
+  --fiap-warn: #f5c542;
+  --fiap-font: 'Montserrat', system-ui, sans-serif;
+  --fiap-radius: 4px;
+  --fiap-max: 1100px;
+}
