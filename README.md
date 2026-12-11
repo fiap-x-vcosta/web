@@ -18,7 +18,7 @@ Canon de produto: [`docs`](https://github.com/fiap-x-vcosta/docs).
 | Runtime | Vite + React + TypeScript (Node **26.15.0** LTS — ver `.nvmrc`) |
 | API | `bff` em PathBase `/bff` |
 | Hosting (GCP) | GCS + HTTPS LB + Cloud CDN; DNS `www` + apex |
-| CI | `npm ci` + `npm run build` |
+| CI | `npm` (lint/test/build) + `ci-terraform` |
 
 ## Desenvolvimento local
 
@@ -48,6 +48,27 @@ docker build -t web:local --build-arg VITE_BFF_BASE_URL=/bff .
 ```
 
 Health: `GET /health` → `OK` (container escuta em `8080`).
+
+## Terraform (hosting GCP)
+
+Root module em `terraform/` (pin **1.16.1**, state `fiap-x-vcosta-tfstate` / prefix `web`):
+
+- Bucket `fiap-x-web-static` (website `index.html` + SPA `not_found_page`; `force_destroy` para a demo)
+- Backend bucket + Cloud CDN
+- HTTPS LB global + IP + cert managed (`www.vcosta-fiap.online` + apex)
+- URL map: apex → 301 `www`; HTTP → HTTPS
+- DNS A (`www` + apex) na zona do [`infra-bootstrap`](https://github.com/fiap-x-vcosta/infra-bootstrap)
+
+Apply/destroy **manuais** (`workflow_dispatch`): Actions → `tf-apply` / `tf-destroy`. Só com confirmação explícita (LB tem custo fixo enquanto existir).
+
+Publish dos artefatos Vite → GCS fica no pipeline `publish-gcs` (parte seguinte).
+
+```bash
+cd terraform
+terraform fmt -check
+terraform init -backend=false
+terraform validate
+```
 
 ## Fora de escopo
 

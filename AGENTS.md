@@ -23,8 +23,8 @@ Front SPA React do sistema FIAP X. Org [`fiap-x-vcosta`](https://github.com/fiap
 | `src/styles` | Tokens FIAP (dark + magenta) |
 | `public/` | Assets estáticos do build |
 | `Dockerfile` / `nginx.conf` | Build estático + nginx unprivileged `:8080` (`/health`, SPA, proxy `/bff/` no compose) |
-| `terraform/` | Bucket + HTTPS LB/CDN + DNS `www`/apex (quando existir) |
-| `.github/workflows/` | CI (`build`); publish/TF manuais quando existirem |
+| `terraform/` | Bucket + HTTPS LB/CDN + DNS `www`/apex |
+| `.github/workflows/` | CI (`build` + `ci-terraform`); `tf-apply` / `tf-destroy` manuais |
 | `.cursor/rules/` | Regras obrigatórias para agentes |
 
 ## Regras canônicas (resumo)
@@ -43,5 +43,10 @@ npm test
 npm run lint
 npm run build
 npm run preview
+
+cd terraform
+terraform fmt -check
+terraform init -backend=false
+terraform validate
 ```
 

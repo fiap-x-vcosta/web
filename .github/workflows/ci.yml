@@ -6,6 +6,7 @@ on:
 
 permissions:
   contents: read
+  id-token: write
 
 jobs:
   build:
@@ -33,3 +34,11 @@ jobs:
 
       - name: Build
         run: npm run build
+
+  terraform:
+    uses: fiap-x-vcosta/actions/.github/workflows/ci-terraform.yml@main
+    permissions:
+      contents: read
+      id-token: write
+    with:
+      run_plan: true
