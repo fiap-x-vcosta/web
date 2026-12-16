@@ -15,8 +15,7 @@ import {
 } from './uploadQueueContextValue'
 import type { UploadJob, UploadJobStatus } from './uploadQueueTypes'
 
-/** Um PUT por vez: no compose local o storage emulado/proxy sofre com vários corpos grandes em paralelo. */
-const MAX_CONCURRENT = 1
+const MAX_CONCURRENT = 2
 
 type InternalJob = UploadJob & {
   file: File

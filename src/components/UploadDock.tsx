@@ -2,7 +2,6 @@ import { useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { useUploadQueue } from '../upload/useUploadQueue'
 import { UploadQueueList } from './UploadQueueList'
-import { Button } from './ui/Button'
 
 export function UploadDock() {
   const { pathname } = useLocation()
@@ -25,12 +24,18 @@ export function UploadDock() {
           </span>
         </div>
         <div className="upload-dock-actions">
-          <Button type="button" variant="ghost" onClick={() => setExpanded((value) => !value)}>
-            {expanded ? 'Recolher' : 'Expandir'}
-          </Button>
-          <Link to="/upload" className="btn btn-soft">
+          <Link to="/upload" className="btn btn-soft upload-dock-link">
             Ir ao upload
           </Link>
+          <button
+            type="button"
+            className="upload-dock-toggle"
+            aria-label={expanded ? 'Minimizar' : 'Maximizar'}
+            aria-expanded={expanded}
+            onClick={() => setExpanded((value) => !value)}
+          >
+            {expanded ? '−' : '+'}
+          </button>
         </div>
       </div>
       {expanded ? <UploadQueueList compact /> : null}

@@ -1285,7 +1285,7 @@ p {
   right: 1rem;
   bottom: 1rem;
   z-index: 40;
-  width: min(24rem, calc(100vw - 2rem));
+  width: min(30rem, calc(100vw - 2rem));
   border-radius: var(--fx-radius);
   border: 1px solid var(--fx-glass-border);
   background: #101428;
@@ -1298,30 +1298,59 @@ p {
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
-  padding: 0.75rem 0.85rem;
+  padding: 0.85rem 0.95rem;
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
 }
 
 .upload-dock-summary {
   display: grid;
   gap: 0.15rem;
+  min-width: 0;
 }
 
 .upload-dock-summary strong {
-  font-size: 0.86rem;
+  font-size: 0.92rem;
 }
 
 .upload-dock-actions {
   display: flex;
-  flex-wrap: wrap;
-  gap: 0.35rem;
+  flex-wrap: nowrap;
+  gap: 0.45rem;
   align-items: center;
+  margin-left: auto;
+}
+
+.upload-dock-link {
+  font-size: 0.78rem;
+  padding: 0.35rem 0.65rem;
+  text-decoration: none;
+}
+
+.upload-dock-toggle {
+  appearance: none;
+  width: 2rem;
+  height: 2rem;
+  border: 1px solid var(--fx-glass-border);
+  border-radius: var(--fx-radius-sm);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--fx-text);
+  font: inherit;
+  font-size: 1.25rem;
+  line-height: 1;
+  cursor: pointer;
+  display: inline-grid;
+  place-items: center;
+}
+
+.upload-dock-toggle:hover {
+  background: rgba(45, 226, 230, 0.12);
+  border-color: rgba(45, 226, 230, 0.4);
 }
 
 .upload-dock .upload-queue {
   margin: 0;
-  padding: 0.65rem 0.75rem 0.85rem;
-  max-height: 18rem;
+  padding: 0.75rem 0.9rem 1rem;
+  max-height: 22rem;
   overflow: auto;
 }
 
