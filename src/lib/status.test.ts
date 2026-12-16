@@ -6,6 +6,8 @@ import {
   expectsThumbs,
   isActiveStatus,
   isIndeterminateProgress,
+  isQueuedProgress,
+  isTerminalStatus,
   resolveStatus,
   statusLabel,
   statusTone,
@@ -21,12 +23,19 @@ describe('status helpers', () => {
     expect(isActiveStatus('Sucesso')).toBe(false)
   })
 
-  it('uses indeterminate progress for canceling, queued and zip states', () => {
+  it('uses indeterminate progress for canceling and zip states', () => {
     expect(isIndeterminateProgress('AguardandoUpload')).toBe(true)
     expect(isIndeterminateProgress('CancelamentoSolicitado')).toBe(true)
-    expect(isIndeterminateProgress('Enfileirado')).toBe(true)
+    expect(isIndeterminateProgress('Enfileirado')).toBe(false)
     expect(isIndeterminateProgress('CriandoZip')).toBe(true)
     expect(isIndeterminateProgress('ExtraindoFrames')).toBe(false)
+  })
+
+  it('marks Enfileirado as queued progress', () => {
+    expect(isQueuedProgress('Enfileirado')).toBe(true)
+    expect(isQueuedProgress('ExtraindoFrames')).toBe(false)
+    expect(isTerminalStatus('Falha')).toBe(true)
+    expect(isTerminalStatus('ExtraindoFrames')).toBe(false)
   })
 
   it('clears thumbs on terminal failure/cancel statuses', () => {
@@ -66,6 +75,7 @@ describe('status helpers', () => {
   it('maps labels and tones', () => {
     expect(statusLabel('AguardandoUpload')).toBe('AGUARDANDO UPLOAD')
     expect(statusLabel('EmTriagem')).toBe('EM TRIAGEM')
+    expect(statusLabel('Enfileirado')).toBe('NA FILA')
     expect(statusLabel('ExtraindoFrames')).toBe('EXTRAINDO FRAMES')
     expect(statusLabel('CriandoZip')).toBe('CRIANDO ZIP')
     expect(statusTone('Sucesso')).toBe('ok')

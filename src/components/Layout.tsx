@@ -1,5 +1,6 @@
 import { NavLink, Outlet } from 'react-router-dom'
 import { useAuth } from '../auth/useAuth'
+import { UploadDock } from './UploadDock'
 
 export function Layout() {
   const { isAuthenticated, logout } = useAuth()
@@ -31,6 +32,7 @@ export function Layout() {
         ) : null}
       </header>
       <Outlet />
+      {isAuthenticated ? <UploadDock /> : null}
     </div>
   )
 }

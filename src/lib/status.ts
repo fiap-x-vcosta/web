@@ -7,27 +7,39 @@ export const ACTIVE_STATUSES = [
   'CancelamentoSolicitado',
 ] as const
 
+export const TERMINAL_STATUSES = [
+  'Sucesso',
+  'Falha',
+  'FalhaAoPersistir',
+  'RejeitadoNaTriagem',
+  'Cancelado',
+] as const
+
 export type VideoStatus =
   | (typeof ACTIVE_STATUSES)[number]
-  | 'RejeitadoNaTriagem'
-  | 'FalhaAoPersistir'
-  | 'Sucesso'
-  | 'Falha'
-  | 'Cancelado'
+  | (typeof TERMINAL_STATUSES)[number]
   | string
 
 export function isActiveStatus(status: string): boolean {
   return (ACTIVE_STATUSES as readonly string[]).includes(status)
 }
 
+export function isTerminalStatus(status: string): boolean {
+  return (TERMINAL_STATUSES as readonly string[]).includes(status)
+}
+
 export function isIndeterminateProgress(status: string): boolean {
   return (
     status === 'AguardandoUpload' ||
     status === 'EmTriagem' ||
-    status === 'Enfileirado' ||
     status === 'CriandoZip' ||
     status === 'CancelamentoSolicitado'
   )
+}
+
+/** Na fila: indicador estático (sem animação indeterminada). */
+export function isQueuedProgress(status: string): boolean {
+  return status === 'Enfileirado'
 }
 
 export function clearsThumbs(status: string): boolean {
@@ -89,7 +101,7 @@ export function statusLabel(status: string): string {
     case 'FalhaAoPersistir':
       return 'FALHA AO PERSISTIR'
     case 'Enfileirado':
-      return 'ENFILEIRADO'
+      return 'NA FILA'
     case 'ExtraindoFrames':
       return 'EXTRAINDO FRAMES'
     case 'CriandoZip':

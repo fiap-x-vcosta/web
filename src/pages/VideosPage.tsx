@@ -10,7 +10,13 @@ import { Button } from '../components/ui/Button'
 import { EmptyState } from '../components/ui/EmptyState'
 import { Page, PageHero } from '../components/ui/Page'
 import { Pager } from '../components/ui/Pager'
-import { clearsThumbs, expectsThumbs, isActiveStatus, resolveStatus } from '../lib/status'
+import {
+  clearsThumbs,
+  expectsThumbs,
+  isActiveStatus,
+  isTerminalStatus,
+  resolveStatus,
+} from '../lib/status'
 import { clearCachedThumbsForVideo } from '../lib/thumbCache'
 
 const POLL_MS = 2000
@@ -191,7 +197,7 @@ export function VideosPage() {
 
     const handle = window.setInterval(() => {
       void (async () => {
-        let shouldReloadThumbs = false
+        let shouldSoftReload = false
         const updates = new Map<string, ProgressoDto>()
 
         await Promise.all(
@@ -200,12 +206,20 @@ export function VideosPage() {
               const progresso = await getProgresso(token, videoId)
               updates.set(videoId, progresso)
               const local = itemsRef.current.find((item) => item.videoId === videoId)
+              if (!local) {
+                return
+              }
               if (
-                local &&
                 expectsThumbs(progresso.status) &&
                 (local.thumbs.length === 0 || !expectsThumbs(local.status))
               ) {
-                shouldReloadThumbs = true
+                shouldSoftReload = true
+              }
+              if (
+                isTerminalStatus(progresso.status) &&
+                !isTerminalStatus(local.status)
+              ) {
+                shouldSoftReload = true
               }
             } catch {
               // ignore transient poll errors
@@ -236,7 +250,7 @@ export function VideosPage() {
           }),
         )
 
-        if (!shouldReloadThumbs) {
+        if (!shouldSoftReload) {
           return
         }
 
@@ -254,7 +268,7 @@ export function VideosPage() {
           setPrevCursor(page.prevCursor)
           setTotalPages(page.totalPages)
         } catch {
-          // keep progress updates even if thumbs reload fails
+          // keep progress updates even if list soft-reload fails
         }
       })()
     }, POLL_MS)

@@ -115,14 +115,25 @@ export function putToSignedUrl(
   options: {
     maxBytes: number
     onProgress?: UploadProgressCallback
+    signal?: AbortSignal
   },
 ): Promise<void> {
   return new Promise((resolve, reject) => {
+    if (options.signal?.aborted) {
+      reject(new DOMException('Upload cancelado.', 'AbortError'))
+      return
+    }
+
     const xhr = new XMLHttpRequest()
     xhr.open('PUT', uploadUrl)
     const contentType = file.type || 'application/octet-stream'
     xhr.setRequestHeader('Content-Type', contentType)
     xhr.setRequestHeader('x-goog-content-length-range', `0,${options.maxBytes}`)
+
+    const onAbort = () => {
+      xhr.abort()
+    }
+    options.signal?.addEventListener('abort', onAbort, { once: true })
 
     xhr.upload.onprogress = (event) => {
       if (!options.onProgress || !event.lengthComputable || event.total <= 0) {
@@ -133,6 +144,7 @@ export function putToSignedUrl(
     }
 
     xhr.onload = () => {
+      options.signal?.removeEventListener('abort', onAbort)
       if (xhr.status >= 200 && xhr.status < 300) {
         resolve()
         return
@@ -147,12 +159,18 @@ export function putToSignedUrl(
     }
 
     xhr.onerror = () => {
+      options.signal?.removeEventListener('abort', onAbort)
       reject(
         new BffApiError({
           status: 0,
           title: 'Falha de rede no upload',
         }),
       )
+    }
+
+    xhr.onabort = () => {
+      options.signal?.removeEventListener('abort', onAbort)
+      reject(new DOMException('Upload cancelado.', 'AbortError'))
     }
 
     xhr.send(file)
