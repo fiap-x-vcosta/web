@@ -9,11 +9,27 @@ import { Button } from '../components/ui/Button'
 import { EmptyState } from '../components/ui/EmptyState'
 import { Page, PageHero } from '../components/ui/Page'
 import { Pager } from '../components/ui/Pager'
-import { clearsThumbs, expectsThumbs, isActiveStatus, resolveStatus } from '../lib/status'
+import { clearsThumbs, expectsThumbs, isActiveStatus, resolveStatus, statusLabel } from '../lib/status'
 import { clearCachedThumbsForVideo } from '../lib/thumbCache'
 
 const POLL_MS = 2000
 const PAGE_SIZE = 10
+
+const FILTER_STATUSES = [
+  'AguardandoUpload',
+  'EmTriagem',
+  'RejeitadoNaTriagem',
+  'FalhaAoPersistir',
+  'Enfileirado',
+  'ExtraindoFrames',
+  'CriandoZip',
+  'CancelamentoSolicitado',
+  'Sucesso',
+  'Falha',
+  'Cancelado',
+] as const
+
+type SortOption = 'criadoEm:desc' | 'criadoEm:asc'
 
 function rateLimitHint(err: unknown): string | null {
   if (err instanceof BffApiError && err.status === 401) {
@@ -61,35 +77,36 @@ export function VideosPage() {
   const navigate = useNavigate()
   const [items, setItems] = useState<VideoListItem[]>([])
   const [pageIndex, setPageIndex] = useState(0)
-  const [pageCursors, setPageCursors] = useState<(string | null)[]>([null])
   const [nextCursor, setNextCursor] = useState<string | null>(null)
+  const [prevCursor, setPrevCursor] = useState<string | null>(null)
+  const [totalPages, setTotalPages] = useState(0)
   const [loading, setLoading] = useState(true)
   const [pageBusy, setPageBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [busyId, setBusyId] = useState<string | null>(null)
+  const [nomeDraft, setNomeDraft] = useState('')
+  const [nome, setNome] = useState('')
+  const [sort, setSort] = useState<SortOption>('criadoEm:desc')
+  const [statuses, setStatuses] = useState<string[]>([])
 
   const activeIds = useMemo(
     () => items.filter((item) => isActiveStatus(item.status)).map((item) => item.videoId),
     [items],
   )
   const itemsRef = useRef(items)
-  const pageIndexRef = useRef(pageIndex)
-  const pageCursorsRef = useRef(pageCursors)
+  const pageCursorRef = useRef<string | null>(null)
+  const filtersRef = useRef({ nome, sort, statuses })
 
   useEffect(() => {
     itemsRef.current = items
   }, [items])
 
   useEffect(() => {
-    pageIndexRef.current = pageIndex
-  }, [pageIndex])
-
-  useEffect(() => {
-    pageCursorsRef.current = pageCursors
-  }, [pageCursors])
+    filtersRef.current = { nome, sort, statuses }
+  }, [nome, sort, statuses])
 
   const loadPage = useCallback(
-    async (index: number, cursor: string | null, mode: 'replace' | 'initial' = 'replace') => {
+    async (cursor: string | null, index: number, mode: 'replace' | 'initial' = 'replace') => {
       if (!token) {
         return
       }
@@ -100,15 +117,20 @@ export function VideosPage() {
         setPageBusy(true)
       }
       try {
-        const page = await listVideos(token, PAGE_SIZE, cursor)
+        const { nome: nomeFiltro, sort: sortFiltro, statuses: statusFiltro } = filtersRef.current
+        const page = await listVideos(token, {
+          limit: PAGE_SIZE,
+          cursor,
+          sort: sortFiltro,
+          nome: nomeFiltro || undefined,
+          status: statusFiltro.length > 0 ? statusFiltro : undefined,
+        })
         setItems(page.items)
         setNextCursor(page.nextCursor)
+        setPrevCursor(page.prevCursor)
+        setTotalPages(page.totalPages)
         setPageIndex(index)
-        setPageCursors((current) => {
-          const next = current.slice(0, index)
-          next[index] = cursor
-          return next
-        })
+        pageCursorRef.current = cursor
       } catch (err) {
         const message = rateLimitHint(err)
         if (message) {
@@ -123,17 +145,8 @@ export function VideosPage() {
   )
 
   useEffect(() => {
-    let cancelled = false
-    void (async () => {
-      if (!token || cancelled) {
-        return
-      }
-      await loadPage(0, null, 'initial')
-    })()
-    return () => {
-      cancelled = true
-    }
-  }, [token, loadPage])
+    void loadPage(null, 0, 'initial')
+  }, [loadPage, nome, sort, statuses])
 
   useEffect(() => {
     if (!token || activeIds.length === 0) {
@@ -142,41 +155,46 @@ export function VideosPage() {
 
     const handle = window.setInterval(() => {
       void (async () => {
-        const updates = await Promise.all(
+        let shouldReloadThumbs = false
+        const updates = new Map<string, ProgressoDto>()
+
+        await Promise.all(
           activeIds.map(async (videoId) => {
             try {
               const progresso = await getProgresso(token, videoId)
-              return { videoId, progresso } as { videoId: string; progresso: ProgressoDto }
+              updates.set(videoId, progresso)
+              const local = itemsRef.current.find((item) => item.videoId === videoId)
+              if (
+                local &&
+                expectsThumbs(progresso.status) &&
+                (local.thumbs.length === 0 || !expectsThumbs(local.status))
+              ) {
+                shouldReloadThumbs = true
+              }
             } catch {
-              return null
+              // ignore transient poll errors
             }
           }),
         )
 
-        const currentItems = itemsRef.current
-        const shouldReloadThumbs = currentItems.some((item) => {
-          const update = updates.find((entry) => entry?.videoId === item.videoId)
-          if (!update) {
-            return false
-          }
-          const nextStatus = resolveStatus(item.status, update.progresso.status)
-          return item.thumbs.length === 0 && expectsThumbs(nextStatus)
-        })
+        if (updates.size === 0) {
+          return
+        }
 
         setItems((current) =>
           current.map((item) => {
-            const update = updates.find((entry) => entry?.videoId === item.videoId)
-            if (!update) {
+            const progresso = updates.get(item.videoId)
+            if (!progresso) {
               return item
             }
-            const nextStatus = resolveStatus(item.status, update.progresso.status)
+            const nextStatus = resolveStatus(item.status, progresso.status)
             if (clearsThumbs(nextStatus) && item.thumbs.length > 0) {
               clearCachedThumbsForVideo(item.videoId)
             }
             return {
               ...item,
               status: nextStatus,
-              progresso: { ...update.progresso, status: nextStatus },
+              progresso: isActiveStatus(nextStatus) ? { ...progresso, status: nextStatus } : null,
               thumbs: clearsThumbs(nextStatus) ? [] : item.thumbs,
             }
           }),
@@ -187,10 +205,18 @@ export function VideosPage() {
         }
 
         try {
-          const cursor = pageCursorsRef.current[pageIndexRef.current] ?? null
-          const page = await listVideos(token, PAGE_SIZE, cursor)
+          const { nome: nomeFiltro, sort: sortFiltro, statuses: statusFiltro } = filtersRef.current
+          const page = await listVideos(token, {
+            limit: PAGE_SIZE,
+            cursor: pageCursorRef.current,
+            sort: sortFiltro,
+            nome: nomeFiltro || undefined,
+            status: statusFiltro.length > 0 ? statusFiltro : undefined,
+          })
           setItems((current) => mergeListItems(current, page.items))
           setNextCursor(page.nextCursor)
+          setPrevCursor(page.prevCursor)
+          setTotalPages(page.totalPages)
         } catch {
           // keep progress updates even if thumbs reload fails
         }
@@ -201,18 +227,27 @@ export function VideosPage() {
   }, [token, activeIds])
 
   async function goPrev() {
-    if (pageIndex <= 0 || pageBusy) {
+    if (!prevCursor || pageBusy) {
       return
     }
-    const cursor = pageCursors[pageIndex - 1] ?? null
-    await loadPage(pageIndex - 1, cursor)
+    await loadPage(prevCursor, Math.max(0, pageIndex - 1))
   }
 
   async function goNext() {
     if (!nextCursor || pageBusy) {
       return
     }
-    await loadPage(pageIndex + 1, nextCursor)
+    await loadPage(nextCursor, pageIndex + 1)
+  }
+
+  function applyNomeFilter() {
+    setNome(nomeDraft.trim())
+  }
+
+  function toggleStatus(status: string) {
+    setStatuses((current) =>
+      current.includes(status) ? current.filter((s) => s !== status) : [...current, status],
+    )
   }
 
   async function onCancel(videoId: string) {
@@ -275,7 +310,8 @@ export function VideosPage() {
     return null
   }
 
-  const showPager = !loading && (pageIndex > 0 || nextCursor !== null || items.length > 0)
+  const showPager =
+    !loading && (Boolean(prevCursor) || Boolean(nextCursor) || items.length > 0 || totalPages > 0)
 
   return (
     <Page>
@@ -290,13 +326,61 @@ export function VideosPage() {
         </Button>
       </div>
 
+      <form
+        className="list-filters"
+        onSubmit={(event) => {
+          event.preventDefault()
+          applyNomeFilter()
+        }}
+      >
+        <label className="list-filter-field">
+          <span>Nome</span>
+          <input
+            type="search"
+            value={nomeDraft}
+            onChange={(event) => setNomeDraft(event.target.value)}
+            placeholder="Buscar por nome"
+            maxLength={255}
+          />
+        </label>
+        <label className="list-filter-field">
+          <span>Ordenação</span>
+          <select
+            value={sort}
+            onChange={(event) => setSort(event.target.value as SortOption)}
+          >
+            <option value="criadoEm:desc">Mais recentes</option>
+            <option value="criadoEm:asc">Mais antigos</option>
+          </select>
+        </label>
+        <Button type="submit" variant="ghost">
+          Filtrar
+        </Button>
+      </form>
+
+      <div className="list-status-filters" role="group" aria-label="Status">
+        {FILTER_STATUSES.map((status) => {
+          const checked = statuses.includes(status)
+          return (
+            <label key={status} className={checked ? 'chip chip-active' : 'chip'}>
+              <input
+                type="checkbox"
+                checked={checked}
+                onChange={() => toggleStatus(status)}
+              />
+              {statusLabel(status)}
+            </label>
+          )
+        })}
+      </div>
+
       {error ? <p className="form-error page-error">{error}</p> : null}
 
       <section className="list-section">
         {loading ? <p className="muted">Carregando…</p> : null}
-        {!loading && items.length === 0 && pageIndex === 0 ? (
+        {!loading && items.length === 0 ? (
           <EmptyState
-            message="Nenhum vídeo ainda."
+            message="Nenhum vídeo encontrado."
             action={
               <Button variant="primary" onClick={() => void navigate('/upload')}>
                 Enviar o primeiro
@@ -321,8 +405,9 @@ export function VideosPage() {
         {showPager && items.length > 0 ? (
           <Pager
             page={pageIndex + 1}
+            totalPages={totalPages}
             busy={pageBusy}
-            hasPrev={pageIndex > 0}
+            hasPrev={Boolean(prevCursor)}
             hasNext={Boolean(nextCursor)}
             onPrev={() => void goPrev()}
             onNext={() => void goNext()}

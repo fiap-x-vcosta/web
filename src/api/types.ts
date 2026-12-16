@@ -27,6 +27,18 @@ export type VideoListItem = {
 export type VideoListResponse = {
   items: VideoListItem[]
   nextCursor: string | null
+  prevCursor: string | null
+  totalCount: number
+  totalPages: number
+  limit: number
+}
+
+export type ListVideosParams = {
+  limit?: number
+  cursor?: string | null
+  sort?: 'criadoEm:desc' | 'criadoEm:asc'
+  nome?: string
+  status?: string[]
 }
 
 export type UploadResponse = {

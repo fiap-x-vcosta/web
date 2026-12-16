@@ -538,6 +538,68 @@ p {
   margin: 0;
 }
 
+.list-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: end;
+  margin-bottom: 0.75rem;
+}
+
+.list-filter-field {
+  display: grid;
+  gap: 0.35rem;
+  min-width: 12rem;
+  flex: 1;
+}
+
+.list-filter-field span {
+  font-size: 0.75rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--fx-muted);
+}
+
+.list-filter-field input,
+.list-filter-field select {
+  background: var(--fx-panel);
+  border: 1px solid var(--fx-glass-border);
+  border-radius: var(--fx-radius);
+  color: inherit;
+  padding: 0.55rem 0.7rem;
+}
+
+.list-status-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-bottom: 1rem;
+}
+
+.list-status-filters .chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  border: 1px solid var(--fx-glass-border);
+  border-radius: 999px;
+  padding: 0.25rem 0.65rem;
+  font-size: 0.72rem;
+  letter-spacing: 0.03em;
+  cursor: pointer;
+  user-select: none;
+  color: var(--fx-muted);
+}
+
+.list-status-filters .chip input {
+  accent-color: var(--fx-cyan, #2de2e6);
+}
+
+.list-status-filters .chip-active {
+  color: inherit;
+  border-color: rgba(45, 226, 230, 0.55);
+  background: rgba(45, 226, 230, 0.08);
+}
+
 .video-list {
   display: grid;
   gap: 0.65rem;
