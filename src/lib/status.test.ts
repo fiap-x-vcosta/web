@@ -13,6 +13,7 @@ import {
 
 describe('status helpers', () => {
   it('marks processing statuses as active', () => {
+    expect(isActiveStatus('AguardandoUpload')).toBe(true)
     expect(isActiveStatus('Processando')).toBe(true)
     expect(isActiveStatus('Enfileirado')).toBe(true)
     expect(isActiveStatus('CancelamentoSolicitado')).toBe(true)
@@ -20,6 +21,7 @@ describe('status helpers', () => {
   })
 
   it('uses indeterminate progress for canceling and queued states', () => {
+    expect(isIndeterminateProgress('AguardandoUpload')).toBe(true)
     expect(isIndeterminateProgress('CancelamentoSolicitado')).toBe(true)
     expect(isIndeterminateProgress('Enfileirado')).toBe(true)
     expect(isIndeterminateProgress('Processando')).toBe(false)
@@ -58,9 +60,11 @@ describe('status helpers', () => {
   })
 
   it('maps labels and tones', () => {
+    expect(statusLabel('AguardandoUpload')).toBe('AGUARDANDO UPLOAD')
     expect(statusLabel('EmTriagem')).toBe('EM TRIAGEM')
     expect(statusTone('Sucesso')).toBe('ok')
     expect(statusTone('Falha')).toBe('danger')
     expect(statusTone('Processando')).toBe('active')
+    expect(statusTone('AguardandoUpload')).toBe('active')
   })
 })

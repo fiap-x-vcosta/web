@@ -109,19 +109,20 @@ export async function bffFetch<T = unknown>(
   return JSON.parse(text) as T
 }
 
-export function bffUpload<T = unknown>(
-  path: string,
+export function putToSignedUrl(
+  uploadUrl: string,
+  file: File,
   options: {
-    token: string
-    body: FormData
+    maxBytes: number
     onProgress?: UploadProgressCallback
   },
-): Promise<T> {
+): Promise<void> {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest()
-    xhr.open('POST', `${getBffBaseUrl()}${path}`)
-    xhr.setRequestHeader('Authorization', `Bearer ${options.token}`)
-    xhr.responseType = 'text'
+    xhr.open('PUT', uploadUrl)
+    const contentType = file.type || 'application/octet-stream'
+    xhr.setRequestHeader('Content-Type', contentType)
+    xhr.setRequestHeader('x-goog-content-length-range', `0,${options.maxBytes}`)
 
     xhr.upload.onprogress = (event) => {
       if (!options.onProgress || !event.lengthComputable || event.total <= 0) {
@@ -132,28 +133,17 @@ export function bffUpload<T = unknown>(
     }
 
     xhr.onload = () => {
-      void (async () => {
-        if (xhr.status >= 200 && xhr.status < 300) {
-          if (!xhr.responseText) {
-            resolve(undefined as T)
-            return
-          }
-          try {
-            resolve(JSON.parse(xhr.responseText) as T)
-          } catch (err) {
-            reject(err)
-          }
-          return
-        }
-
-        const apiError = await parseApiErrorFromText(
-          xhr.status,
-          xhr.statusText,
-          xhr.responseText ?? '',
-        )
-        notifyUnauthorized(apiError.status)
-        reject(new BffApiError(apiError))
-      })()
+      if (xhr.status >= 200 && xhr.status < 300) {
+        resolve()
+        return
+      }
+      reject(
+        new BffApiError({
+          status: xhr.status,
+          title: 'Falha ao enviar o arquivo ao storage',
+          detail: xhr.statusText || undefined,
+        }),
+      )
     }
 
     xhr.onerror = () => {
@@ -165,6 +155,6 @@ export function bffUpload<T = unknown>(
       )
     }
 
-    xhr.send(options.body)
+    xhr.send(file)
   })
 }
