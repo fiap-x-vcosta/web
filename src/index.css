@@ -530,74 +530,255 @@ p {
   gap: 1rem;
 }
 
-.list-head {
+.list-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.85rem;
+  margin-bottom: 1rem;
+}
+
+.list-toolbar-main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 0.65rem;
+  flex: 1;
+  min-width: min(100%, 18rem);
+}
+
+.list-toolbar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.list-search {
+  flex: 1;
+  min-width: min(100%, 12rem);
+  max-width: 18rem;
+}
+
+.list-search input {
+  width: 100%;
+  background: var(--fx-panel);
+  border: 1px solid var(--fx-glass-border);
+  border-radius: var(--fx-radius-sm);
+  color: inherit;
+  padding: 0.6rem 0.85rem;
+  font: inherit;
+}
+
+.list-search input::placeholder {
+  color: var(--fx-muted);
+}
+
+.list-search input:focus {
+  outline: 2px solid rgba(45, 226, 230, 0.45);
+  outline-offset: 1px;
+}
+
+.sort-segment {
+  display: inline-flex;
+  padding: 0.2rem;
+  border: 1px solid var(--fx-glass-border);
+  border-radius: var(--fx-radius-sm);
+  background: rgba(0, 0, 0, 0.22);
+}
+
+.sort-segment button {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--fx-muted);
+  font: inherit;
+  font-size: 0.86rem;
+  padding: 0.42rem 0.8rem;
+  border-radius: calc(var(--fx-radius-sm) - 2px);
+  cursor: pointer;
+  transition:
+    color 180ms var(--fx-ease),
+    background 180ms var(--fx-ease);
+}
+
+.sort-segment button.is-active {
+  color: var(--fx-text);
+  background: rgba(45, 226, 230, 0.16);
+}
+
+.sort-segment button:focus-visible {
+  outline: 2px solid rgba(45, 226, 230, 0.55);
+  outline-offset: 1px;
+}
+
+.status-combobox {
+  position: relative;
+  flex: 1;
+  min-width: min(100%, 14rem);
+  max-width: 24rem;
+}
+
+.status-combobox-field {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 0.35rem;
+  height: 2.55rem;
+  overflow: hidden;
+  background: #14182f;
+  border: 1px solid var(--fx-glass-border);
+  border-radius: var(--fx-radius-sm);
+  padding: 0.3rem 0.55rem;
+  cursor: text;
+}
+
+.status-combobox-field:focus-within {
+  outline: 2px solid rgba(45, 226, 230, 0.45);
+  outline-offset: 1px;
+}
+
+.status-combobox-field input {
+  flex: 1;
+  min-width: 4.5rem;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  padding: 0.3rem 0.2rem;
+}
+
+.status-combobox-field input::placeholder {
+  color: var(--fx-muted);
+}
+
+.status-combobox-field input:focus {
+  outline: none;
+}
+
+.status-combobox-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  max-width: 9.5rem;
+  flex-shrink: 0;
+  border: 1px solid rgba(45, 226, 230, 0.4);
+  border-radius: 999px;
+  background: rgba(45, 226, 230, 0.16);
+  color: var(--fx-text);
+  font-size: 0.7rem;
+  letter-spacing: 0.02em;
+  padding: 0.2rem 0.35rem 0.2rem 0.55rem;
+}
+
+.status-combobox-chip-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.status-combobox-chip-remove {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--fx-muted-2);
+  font: inherit;
+  line-height: 1;
+  padding: 0 0.2rem;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.status-combobox-chip-remove:hover {
+  color: var(--fx-text);
+}
+
+.status-combobox-overflow {
+  flex-shrink: 0;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--fx-muted-2);
+  font-size: 0.7rem;
+  letter-spacing: 0.02em;
+  padding: 0.2rem 0.55rem;
+  white-space: nowrap;
+}
+
+.status-combobox-menu {
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + 0.35rem);
+  left: 0;
+  right: 0;
+  margin: 0;
+  padding: 0.35rem;
+  list-style: none;
+  background: #101428;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: var(--fx-radius-sm);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.65);
+  max-height: 16rem;
+  overflow: auto;
+}
+
+.status-combobox-menu button {
+  appearance: none;
+  width: 100%;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 1rem;
-  margin: 0;
-}
-
-.list-filters {
-  display: flex;
-  flex-wrap: wrap;
   gap: 0.75rem;
-  align-items: end;
-  margin-bottom: 0.75rem;
+  border: 0;
+  background: transparent;
+  color: var(--fx-text);
+  font: inherit;
+  font-size: 0.86rem;
+  text-align: left;
+  padding: 0.55rem 0.7rem;
+  border-radius: calc(var(--fx-radius-sm) - 4px);
+  cursor: pointer;
 }
 
-.list-filter-field {
-  display: grid;
-  gap: 0.35rem;
-  min-width: 12rem;
-  flex: 1;
-}
-
-.list-filter-field span {
-  font-size: 0.75rem;
-  letter-spacing: 0.04em;
+.status-combobox-menu-action {
+  flex-shrink: 0;
+  font-size: 0.72rem;
+  letter-spacing: 0.03em;
   text-transform: uppercase;
   color: var(--fx-muted);
 }
 
-.list-filter-field input,
-.list-filter-field select {
-  background: var(--fx-panel);
-  border: 1px solid var(--fx-glass-border);
-  border-radius: var(--fx-radius);
-  color: inherit;
-  padding: 0.55rem 0.7rem;
+.status-combobox-menu button.is-selected {
+  background: rgba(45, 226, 230, 0.12);
 }
 
-.list-status-filters {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem;
-  margin-bottom: 1rem;
+.status-combobox-menu button.is-selected .status-combobox-menu-action {
+  color: var(--fx-cyan-soft);
 }
 
-.list-status-filters .chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  border: 1px solid var(--fx-glass-border);
-  border-radius: 999px;
-  padding: 0.25rem 0.65rem;
-  font-size: 0.72rem;
-  letter-spacing: 0.03em;
-  cursor: pointer;
-  user-select: none;
-  color: var(--fx-muted);
+.status-combobox-menu button.is-active,
+.status-combobox-menu button:hover {
+  color: var(--fx-text);
+  background: rgba(45, 226, 230, 0.18);
 }
 
-.list-status-filters .chip input {
-  accent-color: var(--fx-cyan, #2de2e6);
+.list-section.is-refreshing .video-list {
+  opacity: 0.72;
+  transition: opacity 160ms var(--fx-ease);
+  pointer-events: none;
 }
 
-.list-status-filters .chip-active {
-  color: inherit;
-  border-color: rgba(45, 226, 230, 0.55);
-  background: rgba(45, 226, 230, 0.08);
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
 }
 
 .video-list {
