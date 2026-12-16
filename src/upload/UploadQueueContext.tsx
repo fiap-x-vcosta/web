@@ -73,6 +73,24 @@ export function UploadQueueProvider({ children }: { children: ReactNode }) {
     jobsRef.current = jobs
   }, [jobs])
 
+  const hasActiveUploads = jobs.some(
+    (job) => job.status === 'queued' || job.status === 'uploading',
+  )
+
+  useEffect(() => {
+    if (!hasActiveUploads) {
+      return
+    }
+
+    function onBeforeUnload(event: BeforeUnloadEvent) {
+      event.preventDefault()
+      event.returnValue = ''
+    }
+
+    window.addEventListener('beforeunload', onBeforeUnload)
+    return () => window.removeEventListener('beforeunload', onBeforeUnload)
+  }, [hasActiveUploads])
+
   useEffect(() => {
     if (token) {
       return
