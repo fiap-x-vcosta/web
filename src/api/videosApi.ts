@@ -1,6 +1,7 @@
 import { bffFetch, putToSignedUrl, type UploadProgressCallback } from './client'
 import type {
   DownloadResponse,
+  ListVideosParams,
   ProgressoDto,
   UploadResponse,
   VideoListResponse,
@@ -11,12 +12,21 @@ export const MAX_UPLOAD_BYTES = 1 * 1024 * 1024 * 1024
 
 export async function listVideos(
   token: string,
-  limit = 20,
-  cursor?: string | null,
+  params: ListVideosParams = {},
 ): Promise<VideoListResponse> {
-  const query = new URLSearchParams({ limit: String(limit) })
-  if (cursor) {
-    query.set('cursor', cursor)
+  const query = new URLSearchParams()
+  query.set('limit', String(params.limit ?? 20))
+  if (params.cursor) {
+    query.set('cursor', params.cursor)
+  }
+  if (params.sort) {
+    query.set('sort', params.sort)
+  }
+  if (params.nome?.trim()) {
+    query.set('nome', params.nome.trim())
+  }
+  for (const status of params.status ?? []) {
+    query.append('status', status)
   }
 
   return bffFetch<VideoListResponse>(`/videos?${query}`, { token })
