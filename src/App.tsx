@@ -6,13 +6,11 @@ import { LoginPage } from './pages/LoginPage'
 import { RegisterPage } from './pages/RegisterPage'
 import { UploadPage } from './pages/UploadPage'
 import { VideosPage } from './pages/VideosPage'
-import { UploadNavigationGuard } from './upload/UploadNavigationGuard'
 import { UploadQueueProvider } from './upload/UploadQueueContext'
 
 function AuthedShell() {
   return (
     <UploadQueueProvider>
-      <UploadNavigationGuard />
       <Layout />
     </UploadQueueProvider>
   )

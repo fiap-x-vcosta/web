@@ -1,9 +1,23 @@
 import { NavLink, Outlet } from 'react-router-dom'
 import { useAuth } from '../auth/useAuth'
+import { useUploadQueue } from '../upload/useUploadQueue'
 import { UploadDock } from './UploadDock'
 
 export function Layout() {
   const { isAuthenticated, logout } = useAuth()
+  const { activeCount } = useUploadQueue()
+
+  function onLogout() {
+    if (
+      activeCount > 0 &&
+      !window.confirm(
+        'Há uploads em andamento. Se sair agora, os envios ativos podem falhar. Deseja sair mesmo assim?',
+      )
+    ) {
+      return
+    }
+    logout()
+  }
 
   return (
     <div className="shell">
@@ -25,7 +39,7 @@ export function Layout() {
             >
               Upload
             </NavLink>
-            <button type="button" className="nav-item" onClick={logout}>
+            <button type="button" className="nav-item" onClick={onLogout}>
               Sair
             </button>
           </nav>
@@ -36,3 +50,4 @@ export function Layout() {
     </div>
   )
 }
+
