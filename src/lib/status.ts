@@ -2,7 +2,8 @@ export const ACTIVE_STATUSES = [
   'AguardandoUpload',
   'EmTriagem',
   'Enfileirado',
-  'Processando',
+  'ExtraindoFrames',
+  'CriandoZip',
   'CancelamentoSolicitado',
 ] as const
 
@@ -24,6 +25,7 @@ export function isIndeterminateProgress(status: string): boolean {
     status === 'AguardandoUpload' ||
     status === 'EmTriagem' ||
     status === 'Enfileirado' ||
+    status === 'CriandoZip' ||
     status === 'CancelamentoSolicitado'
   )
 }
@@ -40,7 +42,8 @@ export function clearsThumbs(status: string): boolean {
 export function expectsThumbs(status: string): boolean {
   return (
     status === 'Enfileirado' ||
-    status === 'Processando' ||
+    status === 'ExtraindoFrames' ||
+    status === 'CriandoZip' ||
     status === 'CancelamentoSolicitado' ||
     status === 'Sucesso'
   )
@@ -64,7 +67,11 @@ export function resolveStatus(current: string, incoming: string): string {
 }
 
 export function canCancel(status: string): boolean {
-  return status === 'Enfileirado' || status === 'Processando'
+  return (
+    status === 'Enfileirado' ||
+    status === 'ExtraindoFrames' ||
+    status === 'CriandoZip'
+  )
 }
 
 export function canDownload(status: string): boolean {
@@ -83,8 +90,10 @@ export function statusLabel(status: string): string {
       return 'FALHA AO PERSISTIR'
     case 'Enfileirado':
       return 'ENFILEIRADO'
-    case 'Processando':
-      return 'PROCESSANDO'
+    case 'ExtraindoFrames':
+      return 'EXTRAINDO FRAMES'
+    case 'CriandoZip':
+      return 'CRIANDO ZIP'
     case 'CancelamentoSolicitado':
       return 'CANCELANDO'
     case 'Sucesso':
@@ -112,7 +121,8 @@ export function statusTone(status: string): 'ok' | 'warn' | 'danger' | 'muted' |
     case 'AguardandoUpload':
     case 'EmTriagem':
     case 'Enfileirado':
-    case 'Processando':
+    case 'ExtraindoFrames':
+    case 'CriandoZip':
       return 'active'
     default:
       return 'muted'

@@ -14,17 +14,19 @@ import {
 describe('status helpers', () => {
   it('marks processing statuses as active', () => {
     expect(isActiveStatus('AguardandoUpload')).toBe(true)
-    expect(isActiveStatus('Processando')).toBe(true)
+    expect(isActiveStatus('ExtraindoFrames')).toBe(true)
+    expect(isActiveStatus('CriandoZip')).toBe(true)
     expect(isActiveStatus('Enfileirado')).toBe(true)
     expect(isActiveStatus('CancelamentoSolicitado')).toBe(true)
     expect(isActiveStatus('Sucesso')).toBe(false)
   })
 
-  it('uses indeterminate progress for canceling and queued states', () => {
+  it('uses indeterminate progress for canceling, queued and zip states', () => {
     expect(isIndeterminateProgress('AguardandoUpload')).toBe(true)
     expect(isIndeterminateProgress('CancelamentoSolicitado')).toBe(true)
     expect(isIndeterminateProgress('Enfileirado')).toBe(true)
-    expect(isIndeterminateProgress('Processando')).toBe(false)
+    expect(isIndeterminateProgress('CriandoZip')).toBe(true)
+    expect(isIndeterminateProgress('ExtraindoFrames')).toBe(false)
   })
 
   it('clears thumbs on terminal failure/cancel statuses', () => {
@@ -34,37 +36,42 @@ describe('status helpers', () => {
   })
 
   it('expects thumbs after triagem', () => {
-    expect(expectsThumbs('Processando')).toBe(true)
+    expect(expectsThumbs('ExtraindoFrames')).toBe(true)
+    expect(expectsThumbs('CriandoZip')).toBe(true)
     expect(expectsThumbs('Enfileirado')).toBe(true)
     expect(expectsThumbs('EmTriagem')).toBe(false)
   })
 
   it('does not regress cancel statuses', () => {
-    expect(resolveStatus('CancelamentoSolicitado', 'Processando')).toBe('CancelamentoSolicitado')
+    expect(resolveStatus('CancelamentoSolicitado', 'ExtraindoFrames')).toBe('CancelamentoSolicitado')
     expect(resolveStatus('CancelamentoSolicitado', 'Cancelado')).toBe('Cancelado')
     expect(resolveStatus('Cancelado', 'CancelamentoSolicitado')).toBe('Cancelado')
-    expect(resolveStatus('Cancelado', 'Processando')).toBe('Cancelado')
-    expect(resolveStatus('Processando', 'CancelamentoSolicitado')).toBe('CancelamentoSolicitado')
+    expect(resolveStatus('Cancelado', 'ExtraindoFrames')).toBe('Cancelado')
+    expect(resolveStatus('ExtraindoFrames', 'CancelamentoSolicitado')).toBe('CancelamentoSolicitado')
   })
 
   it('allows cancel only for queued/processing', () => {
     expect(canCancel('Enfileirado')).toBe(true)
-    expect(canCancel('Processando')).toBe(true)
+    expect(canCancel('ExtraindoFrames')).toBe(true)
+    expect(canCancel('CriandoZip')).toBe(true)
     expect(canCancel('EmTriagem')).toBe(false)
     expect(canCancel('Sucesso')).toBe(false)
   })
 
   it('allows download only on success', () => {
     expect(canDownload('Sucesso')).toBe(true)
-    expect(canDownload('Processando')).toBe(false)
+    expect(canDownload('ExtraindoFrames')).toBe(false)
   })
 
   it('maps labels and tones', () => {
     expect(statusLabel('AguardandoUpload')).toBe('AGUARDANDO UPLOAD')
     expect(statusLabel('EmTriagem')).toBe('EM TRIAGEM')
+    expect(statusLabel('ExtraindoFrames')).toBe('EXTRAINDO FRAMES')
+    expect(statusLabel('CriandoZip')).toBe('CRIANDO ZIP')
     expect(statusTone('Sucesso')).toBe('ok')
     expect(statusTone('Falha')).toBe('danger')
-    expect(statusTone('Processando')).toBe('active')
+    expect(statusTone('ExtraindoFrames')).toBe('active')
+    expect(statusTone('CriandoZip')).toBe('active')
     expect(statusTone('AguardandoUpload')).toBe('active')
   })
 })
