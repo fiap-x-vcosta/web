@@ -1,4 +1,5 @@
 export const ACTIVE_STATUSES = [
+  'AguardandoUpload',
   'EmTriagem',
   'Enfileirado',
   'Processando',
@@ -20,6 +21,7 @@ export function isActiveStatus(status: string): boolean {
 
 export function isIndeterminateProgress(status: string): boolean {
   return (
+    status === 'AguardandoUpload' ||
     status === 'EmTriagem' ||
     status === 'Enfileirado' ||
     status === 'CancelamentoSolicitado'
@@ -71,6 +73,8 @@ export function canDownload(status: string): boolean {
 
 export function statusLabel(status: string): string {
   switch (status) {
+    case 'AguardandoUpload':
+      return 'AGUARDANDO UPLOAD'
     case 'EmTriagem':
       return 'EM TRIAGEM'
     case 'RejeitadoNaTriagem':
@@ -105,6 +109,7 @@ export function statusTone(status: string): 'ok' | 'warn' | 'danger' | 'muted' |
     case 'Cancelado':
     case 'CancelamentoSolicitado':
       return 'warn'
+    case 'AguardandoUpload':
     case 'EmTriagem':
     case 'Enfileirado':
     case 'Processando':

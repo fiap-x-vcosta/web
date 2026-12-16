@@ -31,6 +31,8 @@ export type VideoListResponse = {
 
 export type UploadResponse = {
   videoId: string
+  uploadUrl: string
+  expiresAt: string
 }
 
 export type DownloadResponse = {

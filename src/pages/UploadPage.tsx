@@ -40,7 +40,9 @@ export function UploadPage() {
       <UploadForm
         token={token}
         onUploaded={() => {
-          setNotice('O processamento começou. Você pode enviar outro arquivo ou acompanhar na lista.')
+          setNotice(
+            'Arquivo enviado. A triagem começa em seguida — você pode enviar outro ou acompanhar na lista.',
+          )
         }}
       />
     </Page>
