@@ -92,6 +92,59 @@ export async function cancelVideo(token: string, videoId: string): Promise<void>
   })
 }
 
+export async function resumeUploadSession(
+  token: string,
+  videoId: string,
+  contentType?: string,
+): Promise<UploadResponse> {
+  return bffFetch<UploadResponse>(`/videos/${videoId}/retomada-upload`, {
+    method: 'POST',
+    token,
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      contentType: contentType || 'application/octet-stream',
+    }),
+  })
+}
+
+export async function resumeUploadVideo(
+  token: string,
+  videoId: string,
+  file: File,
+  onProgress?: UploadProgressCallback,
+  signal?: AbortSignal,
+): Promise<UploadResponse> {
+  if (file.size > MAX_UPLOAD_BYTES) {
+    throw new Error('Arquivo excede o tamanho máximo de 1 GB.')
+  }
+
+  if (signal?.aborted) {
+    throw new DOMException('Upload cancelado.', 'AbortError')
+  }
+
+  const session = await resumeUploadSession(token, videoId, file.type)
+  if (signal?.aborted) {
+    throw new DOMException('Upload cancelado.', 'AbortError')
+  }
+
+  await putToSignedUrl(session.uploadUrl, file, {
+    maxBytes: MAX_UPLOAD_BYTES,
+    onProgress,
+    signal,
+  })
+  return session
+}
+
+export function toUploadFailureMessage(err: unknown): string {
+  if (err instanceof DOMException && err.name === 'AbortError') {
+    return 'Upload cancelado.'
+  }
+  if (err instanceof Error && err.message.includes('tamanho máximo')) {
+    return err.message
+  }
+  return 'Falha no upload.'
+}
+
 export async function fetchThumbBlob(
   token: string,
   videoId: string,

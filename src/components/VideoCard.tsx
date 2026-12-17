@@ -1,8 +1,9 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import type { VideoListItem } from '../api/types'
 import {
   canCancel,
   canDownload,
+  canResumeUpload,
   isActiveStatus,
   isIndeterminateProgress,
   isQueuedProgress,
@@ -20,6 +21,7 @@ type Props = {
   busyId: string | null
   onCancel: (videoId: string) => void
   onDownload: (videoId: string) => void
+  onResumeUpload: (videoId: string, file: File) => void
 }
 
 function formatMeta(item: VideoListItem): string {
@@ -30,13 +32,21 @@ function formatMeta(item: VideoListItem): string {
   return `${when} · ${(item.sizeBytes / (1024 * 1024)).toFixed(1)} MB`
 }
 
-export function VideoCard({ token, item, busyId, onCancel, onDownload }: Props) {
+export function VideoCard({
+  token,
+  item,
+  busyId,
+  onCancel,
+  onDownload,
+  onResumeUpload,
+}: Props) {
   const pct = item.progresso?.progressoPercentual
   const done = item.status === 'Sucesso'
   const active = isActiveStatus(item.status)
   const [previewOpen, setPreviewOpen] = useState(false)
   const [previewIndex, setPreviewIndex] = useState(0)
   const [confirmCancelOpen, setConfirmCancelOpen] = useState(false)
+  const resumeInputRef = useRef<HTMLInputElement>(null)
   const thumbs = item.thumbs.slice(0, 5)
   const busy = busyId === item.videoId
   const hasCover = thumbs.length > 0
@@ -47,8 +57,12 @@ export function VideoCard({ token, item, busyId, onCancel, onDownload }: Props) 
     !queued &&
     (isIndeterminateProgress(item.status) || pct == null || pct < 1)
   const title = item.nomeOriginal ?? item.videoId
+  const awaitingUpload = canResumeUpload(item.status)
   const hasActions =
-    hasCover || canDownload(item.status) || canCancel(item.status)
+    hasCover ||
+    canDownload(item.status) ||
+    canCancel(item.status) ||
+    awaitingUpload
 
   return (
     <article className="video-card">
@@ -102,6 +116,15 @@ export function VideoCard({ token, item, busyId, onCancel, onDownload }: Props) 
                   Download ZIP
                 </Button>
               ) : null}
+              {awaitingUpload ? (
+                <Button
+                  variant="primary"
+                  disabled={busy}
+                  onClick={() => resumeInputRef.current?.click()}
+                >
+                  Retomar upload
+                </Button>
+              ) : null}
               {canCancel(item.status) ? (
                 <Button variant="danger" disabled={busy} onClick={() => setConfirmCancelOpen(true)}>
                   Cancelar
@@ -111,6 +134,20 @@ export function VideoCard({ token, item, busyId, onCancel, onDownload }: Props) 
           </div>
         ) : null}
       </div>
+
+      <input
+        ref={resumeInputRef}
+        type="file"
+        accept="video/*"
+        hidden
+        onChange={(event) => {
+          const file = event.target.files?.[0]
+          event.target.value = ''
+          if (file) {
+            onResumeUpload(item.videoId, file)
+          }
+        }}
+      />
 
       <ThumbsLightbox
         open={previewOpen}
@@ -125,8 +162,12 @@ export function VideoCard({ token, item, busyId, onCancel, onDownload }: Props) 
 
       <ConfirmDialog
         open={confirmCancelOpen}
-        title="Cancelar processamento?"
-        description={`O vídeo ${title} será cancelado.`}
+        title={awaitingUpload ? 'Cancelar sessão de upload?' : 'Cancelar processamento?'}
+        description={
+          awaitingUpload
+            ? `A sessão de ${title} será cancelada.`
+            : `O vídeo ${title} será cancelado.`
+        }
         busy={busy}
         onCancel={() => setConfirmCancelOpen(false)}
         onConfirm={() => {

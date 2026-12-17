@@ -86,7 +86,7 @@ function mergeListItems(
 
 export function VideosPage() {
   const { token } = useAuth()
-  const { jobs } = useUploadQueue()
+  const { jobs, enqueueResume } = useUploadQueue()
   const navigate = useNavigate()
   const [items, setItems] = useState<VideoListItem[]>([])
   const [pageIndex, setPageIndex] = useState(0)
@@ -351,23 +351,29 @@ export function VideosPage() {
     }
     setBusyId(videoId)
     setError(null)
+    const current = itemsRef.current.find((item) => item.videoId === videoId)
+    const nextStatus =
+      current?.status === 'AguardandoUpload' ? 'Cancelado' : 'CancelamentoSolicitado'
     try {
       await cancelVideo(token, videoId)
-      setItems((current) =>
-        current.map((item) =>
+      setItems((list) =>
+        list.map((item) =>
           item.videoId === videoId
             ? {
                 ...item,
-                status: 'CancelamentoSolicitado',
-                progresso: item.progresso
-                  ? { ...item.progresso, status: 'CancelamentoSolicitado' }
-                  : {
-                      videoId,
-                      status: 'CancelamentoSolicitado',
-                      ultimoFrameProcessado: 0,
-                      totalFrames: 0,
-                      progressoPercentual: 0,
-                    },
+                status: nextStatus,
+                progresso:
+                  nextStatus === 'Cancelado'
+                    ? null
+                    : item.progresso
+                      ? { ...item.progresso, status: nextStatus }
+                      : {
+                          videoId,
+                          status: nextStatus,
+                          ultimoFrameProcessado: 0,
+                          totalFrames: 0,
+                          progressoPercentual: 0,
+                        },
               }
             : item,
         ),
@@ -380,6 +386,10 @@ export function VideosPage() {
     } finally {
       setBusyId(null)
     }
+  }
+
+  function onResumeUpload(videoId: string, file: File) {
+    enqueueResume(videoId, file)
   }
 
   async function onDownload(videoId: string) {
@@ -498,6 +508,7 @@ export function VideosPage() {
               busyId={busyId}
               onCancel={onCancel}
               onDownload={onDownload}
+              onResumeUpload={onResumeUpload}
             />
           ))}
         </div>

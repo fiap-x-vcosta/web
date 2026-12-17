@@ -5,17 +5,18 @@ import { UploadDock } from './UploadDock'
 
 export function Layout() {
   const { isAuthenticated, logout } = useAuth()
-  const { activeCount } = useUploadQueue()
+  const { activeCount, cancelActiveSessions } = useUploadQueue()
 
-  function onLogout() {
+  async function onLogout() {
     if (
       activeCount > 0 &&
       !window.confirm(
-        'Há uploads em andamento. Se sair agora, os envios ativos podem falhar. Deseja sair mesmo assim?',
+        'Há uploads em andamento. Se sair agora, as sessões ativas serão canceladas. Deseja sair mesmo assim?',
       )
     ) {
       return
     }
+    await cancelActiveSessions()
     logout()
   }
 
@@ -39,7 +40,7 @@ export function Layout() {
             >
               Upload
             </NavLink>
-            <button type="button" className="nav-item" onClick={onLogout}>
+            <button type="button" className="nav-item" onClick={() => void onLogout()}>
               Sair
             </button>
           </nav>
@@ -50,4 +51,3 @@ export function Layout() {
     </div>
   )
 }
-

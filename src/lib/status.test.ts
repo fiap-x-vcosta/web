@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   canCancel,
   canDownload,
+  canResumeUpload,
   clearsThumbs,
   expectsThumbs,
   hasProcessamentoProgress,
@@ -67,12 +68,18 @@ describe('status helpers', () => {
     expect(resolveStatus('ExtraindoFrames', 'CancelamentoSolicitado')).toBe('CancelamentoSolicitado')
   })
 
-  it('allows cancel only for queued/processing', () => {
+  it('allows cancel for session and processing states', () => {
+    expect(canCancel('AguardandoUpload')).toBe(true)
     expect(canCancel('Enfileirado')).toBe(true)
     expect(canCancel('ExtraindoFrames')).toBe(true)
     expect(canCancel('CriandoZip')).toBe(true)
     expect(canCancel('EmTriagem')).toBe(false)
     expect(canCancel('Sucesso')).toBe(false)
+  })
+
+  it('allows resume only while awaiting upload', () => {
+    expect(canResumeUpload('AguardandoUpload')).toBe(true)
+    expect(canResumeUpload('Enfileirado')).toBe(false)
   })
 
   it('allows download only on success', () => {

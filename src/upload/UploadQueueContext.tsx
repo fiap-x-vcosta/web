@@ -6,8 +6,13 @@ import {
   useState,
   type ReactNode,
 } from 'react'
-import { BffApiError } from '../api/client'
-import { MAX_UPLOAD_BYTES, uploadVideo } from '../api/videosApi'
+import {
+  cancelVideo,
+  MAX_UPLOAD_BYTES,
+  resumeUploadVideo,
+  toUploadFailureMessage,
+  uploadVideo,
+} from '../api/videosApi'
 import { useAuth } from '../auth/useAuth'
 import {
   UploadQueueContext,
@@ -20,6 +25,7 @@ const MAX_CONCURRENT = 2
 type InternalJob = UploadJob & {
   file: File
   controller: AbortController
+  mode: 'create' | 'resume'
 }
 
 function newJobId(): string {
@@ -61,6 +67,24 @@ function playDoneCue() {
   } catch {
     // ignore audio failures
   }
+}
+
+function sessionIdsToCancel(jobs: InternalJob[]): string[] {
+  const ids = new Set<string>()
+  for (const job of jobs) {
+    if (!job.videoId) {
+      continue
+    }
+    if (
+      job.status === 'queued' ||
+      job.status === 'uploading' ||
+      job.status === 'error' ||
+      job.status === 'canceled'
+    ) {
+      ids.add(job.videoId)
+    }
+  }
+  return [...ids]
 }
 
 export function UploadQueueProvider({ children }: { children: ReactNode }) {
@@ -125,17 +149,28 @@ export function UploadQueueProvider({ children }: { children: ReactNode }) {
       patchJob(jobId, { status: 'uploading', progress: 0, error: null })
 
       try {
-        const result = await uploadVideo(
-          token,
-          job.file,
-          (percent) => {
-            patchJob(jobId, { progress: percent })
-          },
-          job.controller.signal,
-          (session) => {
-            patchJob(jobId, { videoId: session.videoId })
-          },
-        )
+        const result =
+          job.mode === 'resume' && job.videoId
+            ? await resumeUploadVideo(
+                token,
+                job.videoId,
+                job.file,
+                (percent) => {
+                  patchJob(jobId, { progress: percent })
+                },
+                job.controller.signal,
+              )
+            : await uploadVideo(
+                token,
+                job.file,
+                (percent) => {
+                  patchJob(jobId, { progress: percent })
+                },
+                job.controller.signal,
+                (session) => {
+                  patchJob(jobId, { videoId: session.videoId })
+                },
+              )
         patchJob(jobId, {
           status: 'done',
           progress: 100,
@@ -147,13 +182,7 @@ export function UploadQueueProvider({ children }: { children: ReactNode }) {
         if (err instanceof DOMException && err.name === 'AbortError') {
           patchJob(jobId, { status: 'canceled', error: null })
         } else {
-          const message =
-            err instanceof BffApiError
-              ? err.message
-              : err instanceof Error
-                ? err.message
-                : 'Falha no upload.'
-          patchJob(jobId, { status: 'error', error: message })
+          patchJob(jobId, { status: 'error', error: toUploadFailureMessage(err) })
         }
       } finally {
         runningRef.current.delete(jobId)
@@ -198,6 +227,7 @@ export function UploadQueueProvider({ children }: { children: ReactNode }) {
           videoId: null,
           error: 'Selecione um arquivo de vídeo.',
           controller: new AbortController(),
+          mode: 'create',
         })
         continue
       }
@@ -213,6 +243,7 @@ export function UploadQueueProvider({ children }: { children: ReactNode }) {
           videoId: null,
           error: 'Arquivo excede o tamanho máximo de 1 GB.',
           controller: new AbortController(),
+          mode: 'create',
         })
         continue
       }
@@ -227,29 +258,78 @@ export function UploadQueueProvider({ children }: { children: ReactNode }) {
         videoId: null,
         error: null,
         controller: new AbortController(),
+        mode: 'create',
       })
     }
 
     setJobs((current) => [...current, ...additions])
   }, [])
 
-  const cancelJob = useCallback((jobId: string) => {
-    setJobs((current) =>
-      current.map((job) => {
-        if (job.id !== jobId) {
-          return job
-        }
-        if (job.status === 'queued') {
-          return { ...job, status: 'canceled' as UploadJobStatus }
-        }
-        if (job.status === 'uploading') {
-          job.controller.abort()
-          return job
-        }
-        return job
-      }),
-    )
+  const enqueueResume = useCallback((videoId: string, file: File) => {
+    if (!file.type.startsWith('video/')) {
+      return
+    }
+    if (file.size > MAX_UPLOAD_BYTES) {
+      return
+    }
+
+    setJobs((current) => [
+      ...current,
+      {
+        id: newJobId(),
+        file,
+        fileName: file.name,
+        fileSize: file.size,
+        status: 'queued' as UploadJobStatus,
+        progress: null,
+        videoId,
+        error: null,
+        controller: new AbortController(),
+        mode: 'resume' as const,
+      },
+    ])
   }, [])
+
+  const cancelJob = useCallback(
+    (jobId: string) => {
+      const job = jobsRef.current.find((item) => item.id === jobId)
+      if (job?.videoId && token) {
+        void cancelVideo(token, job.videoId).catch(() => {
+          // best-effort
+        })
+      }
+
+      setJobs((current) =>
+        current.map((item) => {
+          if (item.id !== jobId) {
+            return item
+          }
+          if (item.status === 'queued') {
+            return { ...item, status: 'canceled' as UploadJobStatus }
+          }
+          if (item.status === 'uploading') {
+            item.controller.abort()
+            return item
+          }
+          return item
+        }),
+      )
+    },
+    [token],
+  )
+
+  const cancelActiveSessions = useCallback(async () => {
+    if (!token) {
+      return
+    }
+    const ids = sessionIdsToCancel(jobsRef.current)
+    for (const job of jobsRef.current) {
+      if (job.status === 'uploading' || job.status === 'queued') {
+        job.controller.abort()
+      }
+    }
+    await Promise.allSettled(ids.map((videoId) => cancelVideo(token, videoId)))
+  }, [token])
 
   const dismissJob = useCallback((jobId: string) => {
     setJobs((current) => current.filter((job) => job.id !== jobId))
@@ -270,11 +350,21 @@ export function UploadQueueProvider({ children }: { children: ReactNode }) {
         (job) => job.status === 'queued' || job.status === 'uploading',
       ).length,
       enqueueFiles,
+      enqueueResume,
       cancelJob,
+      cancelActiveSessions,
       dismissJob,
       clearFinished,
     }
-  }, [jobs, enqueueFiles, cancelJob, dismissJob, clearFinished])
+  }, [
+    jobs,
+    enqueueFiles,
+    enqueueResume,
+    cancelJob,
+    cancelActiveSessions,
+    dismissJob,
+    clearFinished,
+  ])
 
   return <UploadQueueContext.Provider value={value}>{children}</UploadQueueContext.Provider>
 }
