@@ -85,10 +85,15 @@ export function resolveStatus(current: string, incoming: string): string {
 
 export function canCancel(status: string): boolean {
   return (
+    status === 'AguardandoUpload' ||
     status === 'Enfileirado' ||
     status === 'ExtraindoFrames' ||
     status === 'CriandoZip'
   )
+}
+
+export function canResumeUpload(status: string): boolean {
+  return status === 'AguardandoUpload'
 }
 
 export function canDownload(status: string): boolean {
