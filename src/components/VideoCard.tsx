@@ -19,6 +19,7 @@ type Props = {
   token: string
   item: VideoListItem
   busyId: string | null
+  uploadInFlight: boolean
   onCancel: (videoId: string) => void
   onDownload: (videoId: string) => void
   onResumeUpload: (videoId: string, file: File) => void
@@ -36,6 +37,7 @@ export function VideoCard({
   token,
   item,
   busyId,
+  uploadInFlight,
   onCancel,
   onDownload,
   onResumeUpload,
@@ -58,11 +60,12 @@ export function VideoCard({
     (isIndeterminateProgress(item.status) || pct == null || pct < 1)
   const title = item.nomeOriginal ?? item.videoId
   const awaitingUpload = canResumeUpload(item.status)
+  const showResume = awaitingUpload && !uploadInFlight
   const hasActions =
     hasCover ||
     canDownload(item.status) ||
     canCancel(item.status) ||
-    awaitingUpload
+    showResume
 
   return (
     <article className="video-card">
@@ -116,7 +119,7 @@ export function VideoCard({
                   Download ZIP
                 </Button>
               ) : null}
-              {awaitingUpload ? (
+              {showResume ? (
                 <Button
                   variant="primary"
                   disabled={busy}
