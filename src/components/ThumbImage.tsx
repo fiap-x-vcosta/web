@@ -59,7 +59,8 @@ export function ThumbImage({ token, videoId, index, variant = 'cover' }: Props) 
   if (!url) {
     return (
       <span className={wrapClass}>
-        <div className={`thumb thumb-empty${sizeClass}`}>…</div>
+        <div className={`thumb thumb-skeleton${sizeClass}`} aria-hidden="true" />
+        <span className="sr-only">Carregando thumb</span>
       </span>
     )
   }

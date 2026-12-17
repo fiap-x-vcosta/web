@@ -5,6 +5,7 @@ import {
   canDownload,
   isActiveStatus,
   isIndeterminateProgress,
+  isQueuedProgress,
 } from '../lib/status'
 import { ProgressBar } from './ProgressBar'
 import { StatusBadge } from './StatusBadge'
@@ -40,8 +41,11 @@ export function VideoCard({ token, item, busyId, onCancel, onDownload }: Props) 
   const busy = busyId === item.videoId
   const hasCover = thumbs.length > 0
   const showProgress = active || done
+  const queued = active && isQueuedProgress(item.status)
   const indeterminate =
-    active && (isIndeterminateProgress(item.status) || pct == null || pct < 1)
+    active &&
+    !queued &&
+    (isIndeterminateProgress(item.status) || pct == null || pct < 1)
   const title = item.nomeOriginal ?? item.videoId
   const hasActions =
     hasCover || canDownload(item.status) || canCancel(item.status)
@@ -72,6 +76,7 @@ export function VideoCard({ token, item, busyId, onCancel, onDownload }: Props) 
               <ProgressBar
                 value={done ? 100 : (pct ?? null)}
                 complete={done}
+                queued={queued}
                 indeterminate={indeterminate}
               />
             </div>

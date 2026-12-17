@@ -109,20 +109,31 @@ export async function bffFetch<T = unknown>(
   return JSON.parse(text) as T
 }
 
-export function putToSignedUrl(
+function putToSignedUrlOnce(
   uploadUrl: string,
   file: File,
   options: {
     maxBytes: number
     onProgress?: UploadProgressCallback
+    signal?: AbortSignal
   },
 ): Promise<void> {
   return new Promise((resolve, reject) => {
+    if (options.signal?.aborted) {
+      reject(new DOMException('Upload cancelado.', 'AbortError'))
+      return
+    }
+
     const xhr = new XMLHttpRequest()
     xhr.open('PUT', uploadUrl)
     const contentType = file.type || 'application/octet-stream'
     xhr.setRequestHeader('Content-Type', contentType)
     xhr.setRequestHeader('x-goog-content-length-range', `0,${options.maxBytes}`)
+
+    const onAbort = () => {
+      xhr.abort()
+    }
+    options.signal?.addEventListener('abort', onAbort, { once: true })
 
     xhr.upload.onprogress = (event) => {
       if (!options.onProgress || !event.lengthComputable || event.total <= 0) {
@@ -133,6 +144,7 @@ export function putToSignedUrl(
     }
 
     xhr.onload = () => {
+      options.signal?.removeEventListener('abort', onAbort)
       if (xhr.status >= 200 && xhr.status < 300) {
         resolve()
         return
@@ -147,6 +159,7 @@ export function putToSignedUrl(
     }
 
     xhr.onerror = () => {
+      options.signal?.removeEventListener('abort', onAbort)
       reject(
         new BffApiError({
           status: 0,
@@ -155,6 +168,67 @@ export function putToSignedUrl(
       )
     }
 
+    xhr.onabort = () => {
+      options.signal?.removeEventListener('abort', onAbort)
+      reject(new DOMException('Upload cancelado.', 'AbortError'))
+    }
+
     xhr.send(file)
   })
+}
+
+function isRetryableUploadError(err: unknown): boolean {
+  if (err instanceof DOMException && err.name === 'AbortError') {
+    return false
+  }
+  if (err instanceof BffApiError) {
+    return err.status === 0 || err.status === 502 || err.status === 503 || err.status === 504
+  }
+  return false
+}
+
+function delay(ms: number, signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(new DOMException('Upload cancelado.', 'AbortError'))
+      return
+    }
+    const timer = window.setTimeout(() => resolve(), ms)
+    signal?.addEventListener(
+      'abort',
+      () => {
+        window.clearTimeout(timer)
+        reject(new DOMException('Upload cancelado.', 'AbortError'))
+      },
+      { once: true },
+    )
+  })
+}
+
+export async function putToSignedUrl(
+  uploadUrl: string,
+  file: File,
+  options: {
+    maxBytes: number
+    onProgress?: UploadProgressCallback
+    signal?: AbortSignal
+  },
+): Promise<void> {
+  const maxAttempts = 3
+  let lastError: unknown
+
+  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+    try {
+      await putToSignedUrlOnce(uploadUrl, file, options)
+      return
+    } catch (err) {
+      lastError = err
+      if (attempt >= maxAttempts || !isRetryableUploadError(err)) {
+        throw err
+      }
+      await delay(400 * attempt, options.signal)
+    }
+  }
+
+  throw lastError
 }

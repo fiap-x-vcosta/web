@@ -10,8 +10,16 @@ import { Button } from '../components/ui/Button'
 import { EmptyState } from '../components/ui/EmptyState'
 import { Page, PageHero } from '../components/ui/Page'
 import { Pager } from '../components/ui/Pager'
-import { clearsThumbs, expectsThumbs, isActiveStatus, resolveStatus } from '../lib/status'
+import {
+  clearsThumbs,
+  expectsThumbs,
+  hasProcessamentoProgress,
+  isActiveStatus,
+  isTerminalStatus,
+  resolveStatus,
+} from '../lib/status'
 import { clearCachedThumbsForVideo } from '../lib/thumbCache'
+import { useUploadQueue } from '../upload/useUploadQueue'
 
 const POLL_MS = 2000
 const PAGE_SIZE = 10
@@ -78,6 +86,7 @@ function mergeListItems(
 
 export function VideosPage() {
   const { token } = useAuth()
+  const { jobs } = useUploadQueue()
   const navigate = useNavigate()
   const [items, setItems] = useState<VideoListItem[]>([])
   const [pageIndex, setPageIndex] = useState(0)
@@ -94,15 +103,36 @@ export function VideosPage() {
   const [sort, setSort] = useState<SortOption>(DEFAULT_SORT)
   const [statuses, setStatuses] = useState<string[]>([])
 
-  const activeIds = useMemo(
-    () => items.filter((item) => isActiveStatus(item.status)).map((item) => item.videoId),
+  const activeItems = useMemo(
+    () => items.filter((item) => isActiveStatus(item.status)),
     [items],
+  )
+  const progressPollIds = useMemo(
+    () =>
+      activeItems
+        .filter((item) => hasProcessamentoProgress(item.status))
+        .map((item) => item.videoId),
+    [activeItems],
+  )
+  const needsListPoll = useMemo(
+    () => activeItems.some((item) => !hasProcessamentoProgress(item.status)),
+    [activeItems],
+  )
+  const queueVideoIdsKey = useMemo(
+    () =>
+      jobs
+        .map((job) => job.videoId)
+        .filter((id): id is string => Boolean(id))
+        .sort()
+        .join(','),
+    [jobs],
   )
   const itemsRef = useRef(items)
   const pageCursorRef = useRef<string | null>(null)
   const filtersRef = useRef({ nome, sort, statuses })
   const hasLoadedOnceRef = useRef(false)
   const requestSeqRef = useRef(0)
+  const seenQueueVideoIdsRef = useRef(new Set<string>())
 
   const filtersActive =
     nome.length > 0 || sort !== DEFAULT_SORT || statuses.length > 0
@@ -184,28 +214,77 @@ export function VideosPage() {
     void loadPage(null, 0, mode)
   }, [loadPage, nome, sort, statuses])
 
+  const softReloadList = useCallback(async () => {
+    if (!token) {
+      return
+    }
+    try {
+      const { nome: nomeFiltro, sort: sortFiltro, statuses: statusFiltro } = filtersRef.current
+      const page = await listVideos(token, {
+        limit: PAGE_SIZE,
+        cursor: pageCursorRef.current,
+        sort: sortFiltro,
+        nome: nomeFiltro || undefined,
+        status: statusFiltro.length > 0 ? statusFiltro : undefined,
+      })
+      setItems((current) => mergeListItems(current, page.items))
+      setNextCursor(page.nextCursor)
+      setPrevCursor(page.prevCursor)
+      setTotalPages(page.totalPages)
+    } catch {
+      // keep progress updates even if list soft-reload fails
+    }
+  }, [token])
+
   useEffect(() => {
-    if (!token || activeIds.length === 0) {
+    if (!token || !queueVideoIdsKey) {
+      return
+    }
+
+    const ids = queueVideoIdsKey.split(',').filter(Boolean)
+    const fresh = ids.filter((id) => !seenQueueVideoIdsRef.current.has(id))
+    if (fresh.length === 0) {
+      return
+    }
+    for (const id of fresh) {
+      seenQueueVideoIdsRef.current.add(id)
+    }
+    void softReloadList()
+  }, [token, queueVideoIdsKey, softReloadList])
+
+  useEffect(() => {
+    if (!token || (progressPollIds.length === 0 && !needsListPoll)) {
       return
     }
 
     const handle = window.setInterval(() => {
       void (async () => {
-        let shouldReloadThumbs = false
+        let shouldSoftReload = needsListPoll
         const updates = new Map<string, ProgressoDto>()
 
         await Promise.all(
-          activeIds.map(async (videoId) => {
+          progressPollIds.map(async (videoId) => {
             try {
               const progresso = await getProgresso(token, videoId)
               updates.set(videoId, progresso)
               const local = itemsRef.current.find((item) => item.videoId === videoId)
+              if (!local) {
+                return
+              }
+              if (progresso.status !== local.status) {
+                shouldSoftReload = true
+              }
               if (
-                local &&
                 expectsThumbs(progresso.status) &&
                 (local.thumbs.length === 0 || !expectsThumbs(local.status))
               ) {
-                shouldReloadThumbs = true
+                shouldSoftReload = true
+              }
+              if (
+                isTerminalStatus(progresso.status) &&
+                !isTerminalStatus(local.status)
+              ) {
+                shouldSoftReload = true
               }
             } catch {
               // ignore transient poll errors
@@ -213,54 +292,37 @@ export function VideosPage() {
           }),
         )
 
-        if (updates.size === 0) {
+        if (updates.size > 0) {
+          setItems((current) =>
+            current.map((item) => {
+              const progresso = updates.get(item.videoId)
+              if (!progresso) {
+                return item
+              }
+              const nextStatus = resolveStatus(item.status, progresso.status)
+              if (clearsThumbs(nextStatus) && item.thumbs.length > 0) {
+                clearCachedThumbsForVideo(item.videoId)
+              }
+              return {
+                ...item,
+                status: nextStatus,
+                progresso: isActiveStatus(nextStatus) ? { ...progresso, status: nextStatus } : null,
+                thumbs: clearsThumbs(nextStatus) ? [] : item.thumbs,
+              }
+            }),
+          )
+        }
+
+        if (!shouldSoftReload) {
           return
         }
 
-        setItems((current) =>
-          current.map((item) => {
-            const progresso = updates.get(item.videoId)
-            if (!progresso) {
-              return item
-            }
-            const nextStatus = resolveStatus(item.status, progresso.status)
-            if (clearsThumbs(nextStatus) && item.thumbs.length > 0) {
-              clearCachedThumbsForVideo(item.videoId)
-            }
-            return {
-              ...item,
-              status: nextStatus,
-              progresso: isActiveStatus(nextStatus) ? { ...progresso, status: nextStatus } : null,
-              thumbs: clearsThumbs(nextStatus) ? [] : item.thumbs,
-            }
-          }),
-        )
-
-        if (!shouldReloadThumbs) {
-          return
-        }
-
-        try {
-          const { nome: nomeFiltro, sort: sortFiltro, statuses: statusFiltro } = filtersRef.current
-          const page = await listVideos(token, {
-            limit: PAGE_SIZE,
-            cursor: pageCursorRef.current,
-            sort: sortFiltro,
-            nome: nomeFiltro || undefined,
-            status: statusFiltro.length > 0 ? statusFiltro : undefined,
-          })
-          setItems((current) => mergeListItems(current, page.items))
-          setNextCursor(page.nextCursor)
-          setPrevCursor(page.prevCursor)
-          setTotalPages(page.totalPages)
-        } catch {
-          // keep progress updates even if thumbs reload fails
-        }
+        await softReloadList()
       })()
     }, POLL_MS)
 
     return () => window.clearInterval(handle)
-  }, [token, activeIds])
+  }, [token, progressPollIds, needsListPoll, softReloadList])
 
   async function goPrev() {
     if (!prevCursor || pageBusy || refreshing) {

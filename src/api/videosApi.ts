@@ -51,15 +51,27 @@ export async function uploadVideo(
   token: string,
   file: File,
   onProgress?: UploadProgressCallback,
+  signal?: AbortSignal,
+  onSessionCreated?: (session: UploadResponse) => void,
 ): Promise<UploadResponse> {
   if (file.size > MAX_UPLOAD_BYTES) {
     throw new Error('Arquivo excede o tamanho máximo de 1 GB.')
   }
 
+  if (signal?.aborted) {
+    throw new DOMException('Upload cancelado.', 'AbortError')
+  }
+
   const session = await createUploadSession(token, file)
+  onSessionCreated?.(session)
+  if (signal?.aborted) {
+    throw new DOMException('Upload cancelado.', 'AbortError')
+  }
+
   await putToSignedUrl(session.uploadUrl, file, {
     maxBytes: MAX_UPLOAD_BYTES,
     onProgress,
+    signal,
   })
   return session
 }
