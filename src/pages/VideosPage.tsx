@@ -107,6 +107,19 @@ export function VideosPage() {
     () => items.filter((item) => isActiveStatus(item.status)),
     [items],
   )
+
+  const uploadingVideoIds = useMemo(() => {
+    const ids = new Set<string>()
+    for (const job of jobs) {
+      if (
+        job.videoId &&
+        (job.status === 'queued' || job.status === 'uploading')
+      ) {
+        ids.add(job.videoId)
+      }
+    }
+    return ids
+  }, [jobs])
   const progressPollIds = useMemo(
     () =>
       activeItems
@@ -506,6 +519,7 @@ export function VideosPage() {
               token={token}
               item={item}
               busyId={busyId}
+              uploadInFlight={uploadingVideoIds.has(item.videoId)}
               onCancel={onCancel}
               onDownload={onDownload}
               onResumeUpload={onResumeUpload}
