@@ -28,6 +28,11 @@ export function isTerminalStatus(status: string): boolean {
   return (TERMINAL_STATUSES as readonly string[]).includes(status)
 }
 
+/** Só ExtraindoFrames tem recurso em `/progresso` (processamento); demais ativos usam a listagem. */
+export function hasProcessamentoProgress(status: string): boolean {
+  return status === 'ExtraindoFrames'
+}
+
 export function isIndeterminateProgress(status: string): boolean {
   return (
     status === 'AguardandoUpload' ||

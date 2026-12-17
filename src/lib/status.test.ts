@@ -4,6 +4,7 @@ import {
   canDownload,
   clearsThumbs,
   expectsThumbs,
+  hasProcessamentoProgress,
   isActiveStatus,
   isIndeterminateProgress,
   isQueuedProgress,
@@ -21,6 +22,13 @@ describe('status helpers', () => {
     expect(isActiveStatus('Enfileirado')).toBe(true)
     expect(isActiveStatus('CancelamentoSolicitado')).toBe(true)
     expect(isActiveStatus('Sucesso')).toBe(false)
+  })
+
+  it('only ExtraindoFrames polls /progresso', () => {
+    expect(hasProcessamentoProgress('ExtraindoFrames')).toBe(true)
+    expect(hasProcessamentoProgress('AguardandoUpload')).toBe(false)
+    expect(hasProcessamentoProgress('EmTriagem')).toBe(false)
+    expect(hasProcessamentoProgress('Enfileirado')).toBe(false)
   })
 
   it('uses indeterminate progress for canceling and zip states', () => {

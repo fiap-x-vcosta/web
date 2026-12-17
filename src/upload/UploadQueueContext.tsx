@@ -132,6 +132,9 @@ export function UploadQueueProvider({ children }: { children: ReactNode }) {
             patchJob(jobId, { progress: percent })
           },
           job.controller.signal,
+          (session) => {
+            patchJob(jobId, { videoId: session.videoId })
+          },
         )
         patchJob(jobId, {
           status: 'done',
